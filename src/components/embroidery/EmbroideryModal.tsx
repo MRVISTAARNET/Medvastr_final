@@ -52,7 +52,7 @@ export const EmbroideryModal: React.FC<EmbroideryModalProps> = ({
   selectedColorName,
   customPrices,
 }) => {
-  const [currentStep, setCurrentStep] = useState<'selection' | 'config'>('selection');
+  const [currentStep, setCurrentStep] = useState<'selection' | 'config'>('config');
   const [customization, setCustomization] = useState<EmbroideryCustomizationState>(
     initialCustomizationState
   );

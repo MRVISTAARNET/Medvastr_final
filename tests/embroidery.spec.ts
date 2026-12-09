@@ -29,22 +29,13 @@ test.describe('Custom Embroidery Feature End-to-End Test Flow', () => {
     await expect(embroideryHeader).toBeVisible();
     console.log('✅ Custom Embroidery card visible on PDP');
 
-    // Open the configurator from the embroidery card header.
-    await page.getByRole('heading', { name: 'Custom Embroidery' }).click();
-    // 4. Verify Modal opens with "Add Your Identity" heading
-    const modalHeading = page.locator('h2:has-text("Add Your Identity")');
-    await expect(modalHeading).toBeVisible();
-    console.log('✅ Custom Embroidery modal opened successfully!');
-
-    // 5. Select the full-set embroidery bundle.
-    const bundleCard = page.getByText('Full Set Custom Embroidery', { exact: true });
-    await bundleCard.click();
-
-    // 6. Verify transition to Configuration screen
+    // Open directly into text customization from "Add Embroidery".
+    await page.getByText('Add Embroidery', { exact: true }).click();
     const addTextHeader = page.locator('h3:has-text("Add Text")');
     await expect(addTextHeader).toBeVisible();
+    console.log('✅ Custom Embroidery modal opened successfully!');
 
-    // 7. Enter Line 1 (Name) and Line 2 (Designation)
+    // Enter Line 1 (Name) and Line 2 (Designation)
     const line1Input = page.locator('input[placeholder^="Line 1 (Name)"]');
     await line1Input.fill('Dr. Vicky');
 

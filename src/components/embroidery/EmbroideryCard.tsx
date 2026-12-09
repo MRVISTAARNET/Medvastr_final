@@ -44,12 +44,10 @@ export const EmbroideryCard: React.FC<EmbroideryCardProps> = ({
       >
         {/* Dark Navy Branding Header (Exact Screenshot Style) */}
         <div
-          onClick={onOpenModal}
           style={{
             backgroundColor: '#1b1b4d',
             color: '#ffffff',
             padding: '16px 20px',
-            cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
             gap: '14px',
