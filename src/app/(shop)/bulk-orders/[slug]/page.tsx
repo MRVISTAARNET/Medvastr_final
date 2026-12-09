@@ -3,7 +3,15 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
-const BULK_ITEMS: Record<string, any> = {
+type BulkItem = {
+  name: string;
+  desc: string;
+  images: string[];
+  features: string[];
+  bulkInfo: string;
+};
+
+const BULK_ITEMS: Record<string, BulkItem> = {
   "brown-blanket": {
     name: "Brown Blanket",
     desc: "Plush yet lightweight ward blankets that provide essential warmth. These blankets are designed for easy maintenance and fast drying times, ideal for high-churn clinical environments.",
@@ -151,8 +159,8 @@ export default function BulkProductPage() {
   }
 
   // Fallback if image fails
-  const handleImageError = (e: any) => {
-    e.target.src = "https://placehold.co/600x800/f1f5f9/94a3b8?text=" + encodeURIComponent(item.name);
+  const handleImageError = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    e.currentTarget.src = "https://placehold.co/600x800/f1f5f9/94a3b8?text=" + encodeURIComponent(item.name);
   };
 
   return (
@@ -168,7 +176,7 @@ export default function BulkProductPage() {
         <div className="bulk-product-layout">
           {/* IMAGE GALLERY - VERTICAL STACK */}
           <div className="gallery-column">
-            {item.images.map((img: string, i: number) => (
+            {item.images.map((img, i) => (
               <div key={i} className="main-image-box">
                 <img
                   src={img}

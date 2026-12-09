@@ -1,19 +1,37 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import AdminTopbar from "@/components/admin/AdminTopbar";
 import { API_BASE, authHeaders } from "@/lib/api";
 import { useApp } from "@/context/AppContext";
 
+interface Category {
+  id: number;
+  name: string;
+  slug: string;
+  description?: string;
+  parentId?: number | null;
+  parentName?: string | null;
+  active?: boolean;
+  children?: Category[];
+}
+
+interface CategoryPayload {
+  name: string;
+  slug: string;
+  description: string;
+  parentId: number | null;
+}
+
 export default function AdminCategories() {
   const { refreshCategories, refreshNav } = useApp();
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [cats, setCats] = useState<any[]>([]);
-  const [tree, setTree] = useState<any[]>([]);
+  const [cats, setCats] = useState<Category[]>([]);
+  const [tree, setTree] = useState<Category[]>([]);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState({ name: "", slug: "", description: "", parentId: "" });
 
-  const fetchCats = async () => {
+  const fetchCats = useCallback(async () => {
     const [flatRes, treeRes] = await Promise.all([
       fetch(`${API_BASE}/categories`),
       fetch(`${API_BASE}/categories?view=tree`),
@@ -22,9 +40,9 @@ export default function AdminCategories() {
     const treeData = await treeRes.json();
     if (flat.success) setCats(flat.data);
     if (treeData.success) setTree(treeData.data);
-  };
+  }, []);
 
-  useEffect(() => { fetchCats(); }, []);
+  useEffect(() => { void Promise.resolve().then(fetchCats); }, [fetchCats]);
 
   const openCreate = () => {
     setEditingId(null);
@@ -32,7 +50,7 @@ export default function AdminCategories() {
     setIsModalOpen(true);
   };
 
-  const openEdit = (c: any) => {
+  const openEdit = (c: Category) => {
     setEditingId(c.id);
     setForm({ name: c.name, slug: c.slug || "", description: c.description || "", parentId: c.parentId ? String(c.parentId) : "" });
     setIsModalOpen(true);
@@ -41,7 +59,7 @@ export default function AdminCategories() {
   const handleSave = async () => {
     if (!form.name) return;
     const token = localStorage.getItem("token");
-    const body: any = {
+    const body: CategoryPayload = {
       name: form.name,
       slug: form.slug || form.name.toLowerCase().replace(/ /g, "-"),
       description: form.description,
@@ -64,7 +82,7 @@ export default function AdminCategories() {
     }
   };
 
-  const renderTree = (nodes: any[], depth = 0): React.ReactNode[] =>
+  const renderTree = (nodes: Category[], depth = 0): React.ReactNode[] =>
     nodes.flatMap((c): React.ReactNode[] => [
       <tr key={c.id}>
         <td className="td-bold" style={{ paddingLeft: depth * 20 + 12 }}>{c.name}</td>

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { B } from "@/lib/data";
 import { API_BASE } from "@/lib/api";
+import Link from "next/link";
 
 export default function ContactPage() {
   const [sent, setSent] = useState(false);
@@ -40,7 +41,7 @@ export default function ContactPage() {
         <div className="ct-grid">
           {/* LEFT: Info Panel */}
           <div className="ct-info-panel">
-            <h1 className="ct-info-heading">Let's Connect</h1>
+            <h1 className="ct-info-heading">Let&apos;s Connect</h1>
             <p className="ct-info-sub">
               Our dedicated support team understands the unique needs of healthcare professionals. Reach out anytime.
             </p>
@@ -84,7 +85,7 @@ export default function ContactPage() {
                 <div className="ct-success-icon">✨</div>
                 <h2 className="ct-success-heading">Message Sent!</h2>
                 <p className="ct-success-text">
-                  We've received your query. Our team will reach out within 24 hours.
+                  We&apos;ve received your query. Our team will reach out within 24 hours.
                 </p>
                 <button
                   onClick={() => {
@@ -100,7 +101,7 @@ export default function ContactPage() {
             ) : (
               <>
                 <h2 className="ct-form-heading">Send a Message</h2>
-                <p className="ct-form-sub">Have a specific requirement or just want to say hi? We're all ears.</p>
+                <p className="ct-form-sub">Have a specific requirement or just want to say hi? We&apos;re all ears.</p>
 
                 <form
                   onSubmit={async (e) => {
@@ -205,7 +206,7 @@ export default function ContactPage() {
 
         {/* TALK TO MEDVARN FEATURE CARDS (WE'RE HERE TO HELP) */}
         <div className="ct-talk-section">
-          <div className="ct-talk-sub">WE'RE HERE TO HELP</div>
+          <div className="ct-talk-sub">WE&apos;RE HERE TO HELP</div>
           <h2 className="ct-talk-title">TALK TO MEDVARN</h2>
           
           <div className="ct-talk-grid">
@@ -227,7 +228,7 @@ export default function ContactPage() {
             </a>
 
             {/* 2. TRACK MY ORDER */}
-            <a href="/track" className="ct-talk-card">
+            <Link href="/track" className="ct-talk-card">
               <div className="ct-talk-icon-circle">
                 <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
@@ -238,7 +239,7 @@ export default function ContactPage() {
               <h3 className="ct-talk-card-title">TRACK MY ORDER</h3>
               <div className="ct-talk-card-desc">Order ID or AWB Tracking Number</div>
               <div className="ct-talk-card-note">Self-serve · no waiting</div>
-            </a>
+            </Link>
 
             {/* 3. EMAIL SUPPORT */}
             <a href="mailto:info@medvarn.com" className="ct-talk-card">

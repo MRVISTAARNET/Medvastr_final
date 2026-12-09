@@ -1,48 +1,55 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { apiJson } from "@/lib/api";
 import InvoiceSheet, { getInvoiceNo } from "@/components/invoice/InvoiceSheet";
+
+type InvoiceOrder = {
+  orderNumber?: string;
+  status?: string;
+  items?: { productName?: string; quantity?: number }[];
+  [key: string]: unknown;
+};
 
 export default function OrderInvoicePage() {
   const params = useParams();
   const router = useRouter();
   const orderNumber = params?.orderNumber as string;
 
-  const [order, setOrder] = useState<any>(null);
+  const [order, setOrder] = useState<InvoiceOrder | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (!orderNumber) return;
-    document.title = `Tax Invoice #${orderNumber} | Medvarn`;
-    fetchInvoiceData();
-  }, [orderNumber]);
-
-  const fetchInvoiceData = async () => {
+  const fetchInvoiceData = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
       // First attempt fetching via standard get order endpoint
-      let res = await apiJson<any>(`/orders/${encodeURIComponent(orderNumber)}`);
+      const res = await apiJson<InvoiceOrder>(`/orders/${encodeURIComponent(orderNumber)}`);
       if (res.success && res.data) {
         setOrder(res.data);
       } else {
         // Fallback: try public track endpoint
-        const trackRes = await apiJson<any>(`/orders/track/${encodeURIComponent(orderNumber)}`);
+        const trackRes = await apiJson<InvoiceOrder>(`/orders/track/${encodeURIComponent(orderNumber)}`);
         if (trackRes.success && trackRes.data) {
           setOrder(trackRes.data);
         } else {
           setError(res.message || "Order invoice not found. Please check order number.");
         }
       }
-    } catch (e: any) {
-      setError(e?.message || "Failed to load invoice");
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Failed to load invoice");
     } finally {
       setLoading(false);
     }
-  };
+  }, [orderNumber]);
+
+  useEffect(() => {
+    if (!orderNumber) return;
+    document.title = `Tax Invoice #${orderNumber} | Medvarn`;
+    queueMicrotask(() => { void fetchInvoiceData(); });
+  }, [orderNumber, fetchInvoiceData]);
 
   if (loading) {
     return (

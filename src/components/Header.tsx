@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/context/AppContext";
 import { fmt } from "@/lib/data";
@@ -13,12 +14,12 @@ interface HeaderProps {
   onCart: () => void;
   onWish: () => void;
   onAcct: () => void;
-  user: any;
+  user: { firstName?: string } | null;
 }
 
-export default function Header({ onCart, onWish, onAcct, user }: HeaderProps) {
+export default function Header({ onCart, onAcct, user }: HeaderProps) {
   const router = useRouter();
-  const { cart, wishlist, products, isHydrated } = useApp();
+  const { cart, products, isHydrated } = useApp();
   const [q, setQ] = useState("");
   const [sd, setSd] = useState(false);
   const [mn, setMn] = useState(false); // Mobile Nav
@@ -203,7 +204,6 @@ export default function Header({ onCart, onWish, onAcct, user }: HeaderProps) {
 
   const resolvedNav = NAV_DATA;
   const cc = cart.reduce((s, i) => s + (Number(i.qty) || 1), 0);
-  const wc = wishlist.length;
 
   return (
     <div id="hdr">
@@ -347,7 +347,7 @@ export default function Header({ onCart, onWish, onAcct, user }: HeaderProps) {
                   </div>
                 ) : res.length === 0 && pageRes.length === 0 ? (
                   <div className="s-empty">
-                    <div>No instant matches for "{q}"</div>
+                    <div>No instant matches for &quot;{q}&quot;</div>
                     <Link
                       href={`/products?cat=all`}
                       className="btn-secondary"
@@ -403,7 +403,7 @@ export default function Header({ onCart, onWish, onAcct, user }: HeaderProps) {
                           >
                             <div className="s-thumb" style={{ background: p.bg || '#f8fafc', overflow: 'hidden', borderRadius: '8px', width: '44px', height: '52px' }}>
                               {p.imgs && p.imgs[0] ? (
-                                <img src={p.imgs[0].split('?')[0]} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                <Image src={p.imgs[0].split('?')[0]} alt="" fill sizes="44px" style={{ objectFit: 'cover' }} unoptimized />
                               ) : (
                                 p.emo
                               )}
@@ -431,7 +431,7 @@ export default function Header({ onCart, onWish, onAcct, user }: HeaderProps) {
                             style={{ fontSize: '13px', fontWeight: 700, color: '#008080', textDecoration: 'none' }}
                             onClick={() => { setMs(false); setSd(false); }}
                           >
-                            View all results for "{q}" →
+                            View all results for &quot;{q}&quot; →
                           </Link>
                         </div>
                       </>

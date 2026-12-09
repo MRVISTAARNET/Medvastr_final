@@ -18,7 +18,17 @@ interface HeroProps {
   onShop: () => void;
 }
 
+interface HomeBanner {
+  id: number;
+  isActive: boolean;
+  position: string;
+  imageUrl: string;
+  linkUrl?: string;
+  title?: string;
+}
+
 export default function Hero({ onShop }: HeroProps) {
+  void onShop;
   const [cur, setCur] = useState(0);
   const [au, setAu] = useState(true);
   const S3_BASE = "https://d2tnzshqdaedbc.cloudfront.net";
@@ -33,21 +43,23 @@ export default function Hero({ onShop }: HeroProps) {
   
   // Filter active banners for the top slot (HOME_TOP)
   const homeBanners = (banners || []).filter(
-    (b: any) => b.isActive && b.position === "HOME_TOP"
+    (b: HomeBanner) => b.isActive && b.position === "HOME_TOP"
   );
 
   // Use dynamic banners if uploaded; otherwise fall back to default slides
   const slides = homeBanners.length > 0 
-    ? homeBanners.map((b: any) => ({
+    ? homeBanners.map((b: HomeBanner) => ({
         id: b.id,
         src: b.imageUrl,
         srcMob: getMobileImageUrl(b.imageUrl),
+        base: null,
         link: b.linkUrl || null,
         title: b.title
       }))
     : dynamicSlides.map((s, i) => ({
         id: `fallback-${i}`,
         src: null,
+        srcMob: null,
         base: s.base,
         link: "/products",
         title: "Hero Promotional Banner"
@@ -71,7 +83,7 @@ export default function Hero({ onShop }: HeroProps) {
   return (
     <div className="hero">
       <div className="hero-track" style={{ transform: `translateX(-${cur * 100}%)` }}>
-        {slides.map((s: any, i: number) => {
+        {slides.map((s, i) => {
           const isFirst = i === 0;
           const content = s.src ? (
             <picture className="hero-picture" style={{ display: "block", width: "100%" }}>
@@ -79,15 +91,14 @@ export default function Hero({ onShop }: HeroProps) {
               <img
                 src={s.src}
                 alt={s.title || "Hero Promotional Banner"}
-                // @ts-ignore
                 fetchPriority={isFirst ? "high" : "auto"}
                 loading={isFirst ? "eager" : "lazy"}
                 style={{ width: "100%", height: "auto", display: "block" }}
               />
             </picture>
-          ) : (
+          ) : s.base ? (
             <SmartSlide base={s.base} isFirst={isFirst} />
-          );
+          ) : null;
 
           return (
             <div className="hero-slide" key={s.id}>
@@ -175,12 +186,11 @@ function SmartSlide({ base, isFirst = false }: { base: string; isFirst?: boolean
 
   return (
     <picture className="hero-picture" style={{ display: "block", width: "100%" }}>
-      <source media="(max-width: 768px)" srcSet={srcMob} onError={tryNextMob as any} />
+      <source media="(max-width: 768px)" srcSet={srcMob} onError={tryNextMob} />
       <img
         src={src}
         alt="Hero Promotional Banner"
         onError={tryNext}
-        // @ts-ignore
         fetchPriority={isFirst ? "high" : "auto"}
         loading={isFirst ? "eager" : "lazy"}
         style={{ width: "100%", height: "auto", display: "block" }}

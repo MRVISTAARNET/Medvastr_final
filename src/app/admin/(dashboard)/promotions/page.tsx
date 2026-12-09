@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { API_BASE, getToken } from "@/lib/api";
 
 export default function PromotionsPage() {
@@ -8,11 +8,7 @@ export default function PromotionsPage() {
   const [promoDate, setPromoDate] = useState("");
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    fetchSettings();
-  }, []);
-
-  const fetchSettings = async () => {
+  const fetchSettings = useCallback(async () => {
     try {
       const res1 = await fetch(`${API_BASE}/settings/SHIPPING_BASE_FEE`);
       const d1 = await res1.json();
@@ -28,7 +24,11 @@ export default function PromotionsPage() {
     } catch (e) {
       console.error(e);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    void Promise.resolve().then(fetchSettings);
+  }, [fetchSettings]);
 
   const handleSave = async () => {
     const token = getToken();

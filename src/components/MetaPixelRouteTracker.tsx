@@ -8,10 +8,10 @@ export default function MetaPixelRouteTracker() {
   const searchParams = useSearchParams();
 
   useEffect(() => {
-    if (typeof window !== "undefined" && (window as any).fbq) {
+    if (typeof window !== "undefined" && window.fbq) {
       try {
-        (window as any).fbq("track", "PageView");
-      } catch (e) {
+        window.fbq("track", "PageView");
+      } catch {
         /* ignore */
       }
     }

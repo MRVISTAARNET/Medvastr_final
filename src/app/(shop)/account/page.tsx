@@ -1,17 +1,47 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { fmt, fmtDate } from "@/lib/data";
 import Link from "next/link";
 import { apiJson, getToken } from "@/lib/api";
 
+type AccountOrderItem = {
+  imageUrl?: string;
+  quantity: number;
+  productName: string;
+  size?: string;
+  colorName?: string;
+};
+
+type AccountOrder = {
+  id: number;
+  orderNumber: string;
+  createdAt: string;
+  totalAmount: number;
+  status: string;
+  trackingNumber?: string;
+  courierName?: string;
+  items?: AccountOrderItem[];
+};
+
+type SavedAddress = {
+  id: number;
+  fullName: string;
+  type: string;
+  addressLine1: string;
+  city: string;
+  state: string;
+  pincode: string;
+  phone: string;
+};
+
 export default function AccountPage() {
   const { user, isHydrated, setIsAuthOpen, toast, updateAuth } = useApp();
   const [activeTab, setActiveTab] = useState("profile");
   const [loading, setLoading] = useState(true);
-  const [orders, setOrders] = useState<any[]>([]);
-  const [addresses, setAddresses] = useState<any[]>([]);
+  const [orders, setOrders] = useState<AccountOrder[]>([]);
+  const [addresses, setAddresses] = useState<SavedAddress[]>([]);
 
   // Profile forms
   const [profileForm, setProfileForm] = useState({ firstName: "", lastName: "", phone: "", email: "" });
@@ -21,45 +51,45 @@ export default function AccountPage() {
   const [showOldPassword, setShowOldPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
 
-  useEffect(() => {
-    document.title = "My Account | Medvarn";
-    if (user) {
-      setProfileForm({ firstName: user.firstName, lastName: user.lastName, phone: user.phone || "", email: user.email || "" });
-      fetchData();
-    } else {
-      if (isHydrated) setLoading(false);
-    }
-  }, [user, isHydrated]);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const token = getToken();
       if (!token) return;
-      const oRes = await apiJson<{ content: any[] }>("/orders");
+      const oRes = await apiJson<{ content: AccountOrder[] }>("/orders");
       if (oRes.success) setOrders(oRes.data?.content || []);
       
-      const aRes = await apiJson<any[]>("/users/me/addresses");
+      const aRes = await apiJson<SavedAddress[]>("/users/me/addresses");
       if (aRes.success && Array.isArray(aRes.data)) setAddresses(aRes.data);
     } catch (e) {
       console.error("account-fetch error:", e);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    document.title = "My Account | Medvarn";
+    if (user) {
+      queueMicrotask(() => setProfileForm({ firstName: user.firstName, lastName: user.lastName, phone: user.phone || "", email: user.email || "" }));
+      queueMicrotask(() => { void fetchData(); });
+    } else if (isHydrated) {
+      queueMicrotask(() => setLoading(false));
+    }
+  }, [user, isHydrated, fetchData]);
 
   const updateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await apiJson<{ token: string; user: any }>("/users/me", { method: "PUT", body: JSON.stringify(profileForm) });
+      const res = await apiJson<{ token: string; user: { id: number; firstName: string; lastName: string; email: string; phone?: string; role: string } }>("/users/me", { method: "PUT", body: JSON.stringify(profileForm) });
       if (res.success && res.data) {
         updateAuth(res.data.token, res.data.user);
         toast("Profile updated successfully!", "ok");
       } else {
         toast(res.message || "Failed to update profile", "bad");
       }
-    } catch (err: any) { 
-      toast(err?.message || "Error updating profile", "bad"); 
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : "Error updating profile", "bad");
     }
   };
 
@@ -310,7 +340,7 @@ export default function AccountPage() {
                 {orders.length === 0 ? (
                   <div style={{ textAlign: "center", padding: "40px", background: "#f8fafc", borderRadius: "12px" }}>
                     <div style={{ fontSize: "40px", marginBottom: "10px" }}>📦</div>
-                    <p>You haven't placed any orders yet.</p>
+                    <p>You haven&apos;t placed any orders yet.</p>
                     <Link href="/products" className="btn-p" style={{ marginTop: "10px", display: "inline-block" }}>Shop Now</Link>
                   </div>
                 ) : (
@@ -346,7 +376,7 @@ export default function AccountPage() {
                           </div>
                         </div>
                         <div style={{ borderTop: "1px solid #e2e8f0", paddingTop: "15px", display: "flex", gap: "10px", overflowX: "auto" }}>
-                          {o.items?.map((item: any, idx: number) => (
+                          {o.items?.map((item, idx) => (
                             <div key={idx} style={{ display: "flex", alignItems: "center", gap: "10px", background: "#f8fafc", padding: "8px 12px", borderRadius: "8px", minWidth: "200px" }}>
                               <img src={item.imageUrl || "https://via.placeholder.com/40"} alt="" style={{ width: "40px", height: "40px", borderRadius: "6px", objectFit: "cover" }} />
                               <div>

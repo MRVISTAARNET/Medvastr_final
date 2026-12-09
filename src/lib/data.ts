@@ -43,7 +43,7 @@ export interface Product {
   /** Per-color image galleries keyed by color hex */
   clrImgs?: Record<string, string[]>;
   /** Raw API variants (size × color) */
-  variants?: any[];
+  variants?: ProductVariant[];
   emo: string;
   bg: string;
   categoryIds?: string;
@@ -83,6 +83,98 @@ export interface Product {
   codDisabled?: boolean;
   embroideryEnabled?: boolean;
   embroideryConfig?: string;
+  displayColorHex?: string;
+  mrp?: number;
+  cat?: string | number;
+  description?: string;
+  fabric?: string;
+  gender?: string;
+  emoji?: string;
+  bgColor?: string;
+  fabricDetail?: string;
+  stretchType?: string;
+  pocketCount?: number;
+  careInstructions?: string;
+  weight?: string;
+  originalPrice?: number;
+  categoryId?: number;
+}
+
+export interface ProductVariant {
+  id?: number;
+  size?: string;
+  colorName?: string;
+  colorHex?: string;
+  colorCode?: string;
+  imageUrl?: string;
+  stock?: number;
+  sku?: string;
+  [key: string]: unknown;
+}
+
+export interface ProductImage {
+  imageUrl?: string;
+  url?: string;
+  primary?: boolean;
+  colorHex?: string;
+  colorCode?: string;
+  [key: string]: unknown;
+}
+
+export interface ApiProduct {
+  id: number;
+  name?: string;
+  shortName?: string;
+  slug?: string;
+  description?: string;
+  shortDescription?: string;
+  fabric?: string;
+  type?: string;
+  gender?: string;
+  price?: number;
+  originalPrice?: number;
+  mrp?: number;
+  rating?: number;
+  reviewCount?: number;
+  badge?: string;
+  emotion?: string;
+  background?: string;
+  categoryIds?: string;
+  categoryId?: number;
+  subcategoryId?: number;
+  childCategoryId?: number;
+  categoryName?: string;
+  subcategoryName?: string;
+  childCategoryName?: string;
+  sku?: string;
+  styleId?: string;
+  style?: string;
+  brand?: string;
+  sizes?: string[];
+  variants?: ProductVariant[];
+  images?: ProductImage[];
+  imageUrls?: string[];
+  videoUrl?: string;
+  active?: boolean;
+  createdAt?: string;
+  emoji?: string;
+  bgColor?: string;
+  fabricDetail?: string;
+  stretchType?: string;
+  pocketCount?: number;
+  careInstructions?: string;
+  weight?: string;
+  fit?: string;
+  barcode?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  seoKeywords?: string;
+  tax?: number;
+  tags?: string;
+  codDisabled?: boolean;
+  embroideryEnabled?: boolean;
+  embroideryConfig?: string;
+  [key: string]: unknown;
 }
 
 
@@ -126,7 +218,7 @@ export const INITIAL_ADMIN_DATA: {
   monthlyRevenue: AdminRevenue[];
   topProducts: AdminTopProduct[];
   orders: AdminOrder[];
-  products: any[];
+  products: Product[];
   customers: AdminCustomer[];
   promos: AdminPromo[];
   reviews: AdminReview[];

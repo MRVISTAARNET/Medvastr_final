@@ -1,10 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { API_BASE, authHeaders } from "@/lib/api";
 
+interface BlogPost {
+  id: number;
+  title: string;
+  slug: string;
+  excerpt: string;
+  content: string;
+  featuredImage: string;
+  authorName: string;
+  status: string;
+  seoTitle: string;
+  seoDescription: string;
+  createdAt: string;
+  publishedAt?: string;
+}
+
 export default function AdminBlogPage() {
-  const [posts, setPosts] = useState<any[]>([]);
+  const [posts, setPosts] = useState<BlogPost[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
@@ -24,24 +39,24 @@ export default function AdminBlogPage() {
   });
   const [editingId, setEditingId] = useState<number | null>(null);
 
-  const showToast = (message: string, type: "success" | "error" = "success") => {
+  const showToast = useCallback((message: string, type: "success" | "error" = "success") => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3000);
-  };
+  }, []);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       const token = localStorage.getItem("token");
       const res = await fetch(`${API_BASE}/admin/blog/posts`, { headers: authHeaders(token) });
       const data = await res.json();
-      setPosts(Array.isArray(data) ? data.sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()) : []);
+      setPosts(Array.isArray(data) ? data.sort((a: BlogPost, b: BlogPost) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()) : []);
     } catch (e) {
       console.error("Error loading posts:", e);
       showToast("Error loading posts", "error");
     }
-  };
+  }, [showToast]);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -115,7 +130,7 @@ export default function AdminBlogPage() {
     setContentPreview(false);
   };
 
-  const handleEdit = (post: any) => {
+  const handleEdit = (post: BlogPost) => {
     setForm(post);
     setEditingId(post.id);
     window.scrollTo({ top: 0, behavior: "smooth" });

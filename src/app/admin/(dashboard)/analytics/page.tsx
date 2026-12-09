@@ -1,12 +1,89 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import AdminTopbar from "@/components/admin/AdminTopbar";
 import { API_BASE, authHeaders } from "@/lib/api";
 
 type DatePreset = "today" | "yesterday" | "last7" | "last30" | "thisMonth" | "prevMonth" | "custom";
+type AnalyticsTab = "overview" | "pages" | "traffic" | "devices" | "geo" | "activity";
 
-const formatISTTime = (ts: any) => {
+interface AnalyticsOverview {
+  uniqueVisitors: number;
+  totalSessions: number;
+  totalPageViews: number;
+  newVisitors: number;
+  returningVisitors: number;
+  avgSessionDurationSeconds: number;
+  totalOrders: number;
+  conversionRatePercent: number;
+  bounceRatePercent: number;
+}
+
+interface AnalyticsTrend {
+  date: string;
+  visitors: number;
+  sessions?: number;
+  pageViews?: number;
+  orders?: number;
+}
+
+interface AnalyticsTrafficSource {
+  source: string;
+  count: number;
+  percentage: number;
+}
+
+interface AnalyticsPage {
+  pageTitle?: string;
+  pageUrl: string;
+  views: number;
+  uniqueVisitors: number;
+  avgTimeSeconds: number;
+  entryVisits: number;
+}
+
+interface AnalyticsMetric {
+  name: string;
+  count: number;
+  percentage: number;
+}
+
+interface AnalyticsDevices {
+  deviceTypes: AnalyticsMetric[];
+  browsers: AnalyticsMetric[];
+  operatingSystems: AnalyticsMetric[];
+}
+
+interface AnalyticsLocation {
+  location: string;
+  visitors: number;
+  percentage: number;
+}
+
+interface AnalyticsGeo {
+  countries: AnalyticsLocation[];
+  cities: AnalyticsLocation[];
+}
+
+interface AnalyticsActivity {
+  timestamp: string;
+  visitorId: string;
+  userEmail?: string;
+  eventType: string;
+  pageUrl: string;
+  deviceType: string;
+  browser: string;
+  trafficSource: string;
+}
+
+const formatDateLocal = (d: Date) => {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const formatISTTime = (ts: string | number | null | undefined) => {
   if (!ts) return "";
   let str = String(ts).trim();
   if (!str.endsWith("Z") && !str.includes("+") && !str.includes("Z")) {
@@ -29,42 +106,20 @@ export default function AdminAnalyticsPage() {
   const [preset, setPreset] = useState<DatePreset>("last30");
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
-  const [activeTab, setActiveTab] = useState<"overview" | "pages" | "traffic" | "devices" | "geo" | "activity">("overview");
+  const [activeTab, setActiveTab] = useState<AnalyticsTab>("overview");
 
   const [loading, setLoading] = useState(true);
-  const [overview, setOverview] = useState<any>(null);
-  const [trends, setTrends] = useState<any[]>([]);
-  const [traffic, setTraffic] = useState<any[]>([]);
-  const [pages, setPages] = useState<any[]>([]);
-  const [devices, setDevices] = useState<any>(null);
-  const [geo, setGeo] = useState<any>(null);
-  const [activities, setActivities] = useState<any[]>([]);
-  const [realtime, setRealtime] = useState<any[]>([]);
+  const [overview, setOverview] = useState<AnalyticsOverview | null>(null);
+  const [trends, setTrends] = useState<AnalyticsTrend[]>([]);
+  const [traffic, setTraffic] = useState<AnalyticsTrafficSource[]>([]);
+  const [pages, setPages] = useState<AnalyticsPage[]>([]);
+  const [devices, setDevices] = useState<AnalyticsDevices | null>(null);
+  const [geo, setGeo] = useState<AnalyticsGeo | null>(null);
+  const [activities, setActivities] = useState<AnalyticsActivity[]>([]);
+  const [realtime, setRealtime] = useState<unknown[]>([]);
   const [exporting, setExporting] = useState(false);
 
-  useEffect(() => {
-    calculatePresetDates(preset);
-  }, [preset]);
-
-  useEffect(() => {
-    fetchAnalyticsData();
-
-    // 10-second live polling for complete dashboard auto-refresh
-    const timer = setInterval(() => {
-      fetchAnalyticsData();
-    }, 10000);
-
-    return () => clearInterval(timer);
-  }, [startDate, endDate]);
-
-  const formatDateLocal = (d: Date) => {
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
-
-  const calculatePresetDates = (p: DatePreset) => {
+  const calculatePresetDates = useCallback((p: DatePreset) => {
     const today = new Date();
     let s = new Date();
     let e = new Date();
@@ -93,9 +148,13 @@ export default function AdminAnalyticsPage() {
 
     setStartDate(formatDateLocal(s));
     setEndDate(formatDateLocal(e));
-  };
+  }, []);
 
-  const fetchAnalyticsData = async () => {
+  useEffect(() => {
+    void Promise.resolve().then(() => calculatePresetDates(preset));
+  }, [preset, calculatePresetDates]);
+
+  const fetchAnalyticsData = useCallback(async () => {
     if (!startDate || !endDate) return;
     setLoading(true);
 
@@ -116,7 +175,7 @@ export default function AdminAnalyticsPage() {
       ]);
 
       if (r1?.data) {
-        setOverview(r1.data);
+        setOverview(r1.data as AnalyticsOverview);
       } else {
         setOverview({
           uniqueVisitors: 0,
@@ -130,19 +189,30 @@ export default function AdminAnalyticsPage() {
           bounceRatePercent: 0.0
         });
       }
-      if (r2?.data) setTrends(r2.data);
-      if (r3?.data) setTraffic(r3.data);
-      if (r4?.data) setPages(r4.data);
-      if (r5?.data) setDevices(r5.data);
-      if (r6?.data) setGeo(r6.data);
-      if (r7?.data?.content) setActivities(r7.data.content);
-      if (r8?.data) setRealtime(r8.data);
+      if (r2?.data) setTrends(r2.data as AnalyticsTrend[]);
+      if (r3?.data) setTraffic(r3.data as AnalyticsTrafficSource[]);
+      if (r4?.data) setPages(r4.data as AnalyticsPage[]);
+      if (r5?.data) setDevices(r5.data as AnalyticsDevices);
+      if (r6?.data) setGeo(r6.data as AnalyticsGeo);
+      if (r7?.data?.content) setActivities(r7.data.content as AnalyticsActivity[]);
+      if (r8?.data) setRealtime(r8.data as unknown[]);
 
     } catch (e) {
       console.error("Error fetching analytics", e);
     }
     setLoading(false);
-  };
+  }, [startDate, endDate]);
+
+  useEffect(() => {
+    void Promise.resolve().then(fetchAnalyticsData);
+
+    // 10-second live polling for complete dashboard auto-refresh
+    const timer = setInterval(() => {
+      fetchAnalyticsData();
+    }, 10000);
+
+    return () => clearInterval(timer);
+  }, [fetchAnalyticsData]);
 
   const handleExportCsv = () => {
     setExporting(true);
@@ -331,7 +401,7 @@ export default function AdminAnalyticsPage() {
           ].map(([key, label]) => (
             <button
               key={key}
-              onClick={() => setActiveTab(key as any)}
+              onClick={() => setActiveTab(key as AnalyticsTab)}
               style={{
                 padding: "10px 16px",
                 border: "none",
@@ -460,7 +530,7 @@ export default function AdminAnalyticsPage() {
             {/* Devices */}
             <div style={cardStyle}>
               <h3 style={{ fontSize: 16, fontWeight: 800, marginBottom: 16 }}>📱 Device Category</h3>
-              {devices?.deviceTypes?.map((d: any) => (
+              {devices?.deviceTypes?.map((d) => (
                 <div key={d.name} style={{ marginBottom: 14 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 700 }}>
                     <span>{d.name}</span>
@@ -473,7 +543,7 @@ export default function AdminAnalyticsPage() {
             {/* Browsers */}
             <div style={cardStyle}>
               <h3 style={{ fontSize: 16, fontWeight: 800, marginBottom: 16 }}>🌐 Web Browsers</h3>
-              {devices?.browsers?.map((b: any) => (
+              {devices?.browsers?.map((b) => (
                 <div key={b.name} style={{ marginBottom: 14 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 700 }}>
                     <span>{b.name}</span>
@@ -486,7 +556,7 @@ export default function AdminAnalyticsPage() {
             {/* Operating Systems */}
             <div style={cardStyle}>
               <h3 style={{ fontSize: 16, fontWeight: 800, marginBottom: 16 }}>💻 Operating Systems</h3>
-              {devices?.operatingSystems?.map((o: any) => (
+              {devices?.operatingSystems?.map((o) => (
                 <div key={o.name} style={{ marginBottom: 14 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 700 }}>
                     <span>{o.name}</span>
@@ -503,7 +573,7 @@ export default function AdminAnalyticsPage() {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 24 }}>
             <div style={cardStyle}>
               <h3 style={{ fontSize: 16, fontWeight: 800, marginBottom: 16 }}>🌍 Visitors by Country</h3>
-              {geo?.countries?.map((c: any) => (
+              {geo?.countries?.map((c) => (
                 <div key={c.location} style={{ display: "flex", justifyContent: "space-between", padding: "10px 0", borderBottom: "1px solid #f1f5f9", fontSize: 13, fontWeight: 700 }}>
                   <span>🇮🇳 {c.location}</span>
                   <span>{c.visitors} visitors ({c.percentage}%)</span>
@@ -513,7 +583,7 @@ export default function AdminAnalyticsPage() {
 
             <div style={cardStyle}>
               <h3 style={{ fontSize: 16, fontWeight: 800, marginBottom: 16 }}>🏙️ Top Cities</h3>
-              {geo?.cities?.map((c: any) => (
+              {geo?.cities?.map((c) => (
                 <div key={c.location} style={{ display: "flex", justifyContent: "space-between", padding: "10px 0", borderBottom: "1px solid #f1f5f9", fontSize: 13, fontWeight: 700 }}>
                   <span>📍 {c.location}</span>
                   <span>{c.visitors} visitors ({c.percentage}%)</span>

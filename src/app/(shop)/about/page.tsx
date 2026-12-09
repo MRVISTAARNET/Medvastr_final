@@ -32,7 +32,7 @@ export default function AboutPage() {
             <div className="story-layout">
               <div className="story-highlight-box">
                 <p className="highlight-text">
-                  For over a decade, Medvarn has stood side-by-side with India's healthcare sector. Established in 2012 as a dedicated hospital supply partner, we have dressed thousands of medical professionals and provided state-of-the-art medical textiles to top-tier healthcare institutions.
+                  For over a decade, Medvarn has stood side-by-side with India&apos;s healthcare sector. Established in 2012 as a dedicated hospital supply partner, we have dressed thousands of medical professionals and provided state-of-the-art medical textiles to top-tier healthcare institutions.
                 </p>
               </div>
               <div className="story-text">
@@ -94,7 +94,7 @@ export default function AboutPage() {
             <h2 className="section-title">A Decade of Institutional Trust</h2>
             <div className="diff-card navy">
               <p>
-                We don't just design uniforms; we build partnerships. Over 10 years of close collaboration with clinical administrators, laundry managers, and practicing physicians allows us to build garments with anatomical precision and long-term utility.
+                We don&apos;t just design uniforms; we build partnerships. Over 10 years of close collaboration with clinical administrators, laundry managers, and practicing physicians allows us to build garments with anatomical precision and long-term utility.
               </p>
             </div>
           </div>

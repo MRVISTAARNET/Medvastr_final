@@ -5,8 +5,22 @@ import AdminTopbar from '@/components/admin/AdminTopbar';
 import { fmt } from '@/lib/data';
 import { API_BASE } from '@/lib/api';
 
+interface RevenueOrder {
+  totalAmount: string;
+  createdAt: string;
+}
+
+interface RevenueStatCardProps {
+  ico: string;
+  label: string;
+  val: React.ReactNode;
+  sub: string;
+  dir: 'up' | 'dn' | 'neu';
+  bg: string;
+}
+
 export default function AdminRevenue() {
-  const [orders, setOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<RevenueOrder[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -126,7 +140,7 @@ export default function AdminRevenue() {
   );
 }
 
-function StatCard({ ico, label, val, sub, dir, bg }: any) {
+function StatCard({ ico, label, val, sub, dir, bg }: RevenueStatCardProps) {
   return (
     <div className="stat-card">
       <div className="stat-top">

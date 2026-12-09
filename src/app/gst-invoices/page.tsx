@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { apiJson } from "@/lib/api";
-import InvoiceSheet from "@/components/invoice/InvoiceSheet";
+import InvoiceSheet, { type InvoiceOrder } from "@/components/invoice/InvoiceSheet";
 
 type Row = { orderNumber: string };
 
@@ -27,25 +27,31 @@ function BulkInvoices() {
   const from = params.get("from") || "";
   const to = params.get("to") || "";
 
-  const [orders, setOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<InvoiceOrder[]>([]);
   const [total, setTotal] = useState(0);
   const [loaded, setLoaded] = useState(0);
   const [failed, setFailed] = useState<string[]>([]);
-  const [error, setError] = useState("");
+  const [requestError, setRequestError] = useState<{ range: string; message: string } | null>(null);
   const [done, setDone] = useState(false);
+  const range = `${from}|${to}`;
+  const error = !from || !to
+    ? "Missing date range. Open this page from Admin → GST Reports."
+    : requestError?.range === range
+      ? requestError.message
+      : "";
 
   useEffect(() => {
     document.title = `GST Invoices ${from} to ${to} | Medvarn`;
-    if (!from || !to) {
-      setError("Missing date range. Open this page from Admin → GST Reports.");
-      return;
-    }
+    if (!from || !to) return;
     let cancelled = false;
     (async () => {
       try {
         const rep = await apiJson<{ rows: Row[] }>(`/admin/gst-report?from=${from}&to=${to}`);
         if (!rep.success || !rep.data) {
-          setError(rep.message || "Could not load GST report. Please log in as admin and try again.");
+          setRequestError({
+            range,
+            message: rep.message || "Could not load GST report. Please log in as admin and try again.",
+          });
           return;
         }
         const rows = rep.data.rows;
@@ -53,7 +59,7 @@ function BulkInvoices() {
         const failedNums: string[] = [];
         const fetched = await mapLimit(rows, 5, async (r) => {
           try {
-            const res = await apiJson<any>(`/orders/${encodeURIComponent(r.orderNumber)}`);
+            const res = await apiJson<InvoiceOrder>(`/orders/${encodeURIComponent(r.orderNumber)}`);
             if (!cancelled) setLoaded((n) => n + 1);
             if (res.success && res.data) return res.data;
           } catch {
@@ -63,17 +69,20 @@ function BulkInvoices() {
           return null;
         });
         if (cancelled) return;
-        setOrders(fetched.filter(Boolean));
+        setOrders(fetched.filter((order): order is InvoiceOrder => order !== null));
         setFailed(failedNums);
         setDone(true);
-      } catch (e: any) {
-        setError(e?.message || "Failed to load invoices");
+      } catch (e: unknown) {
+        setRequestError({
+          range,
+          message: e instanceof Error ? e.message : "Failed to load invoices",
+        });
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [from, to]);
+  }, [from, to, range]);
 
   const pct = useMemo(() => (total ? Math.round((loaded / total) * 100) : 0), [loaded, total]);
 

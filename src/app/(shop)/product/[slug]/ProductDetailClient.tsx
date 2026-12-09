@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { fmt, cn, Product } from "@/lib/data";
+import type { ApiProduct, ProductVariant } from "@/lib/data";
 import { useApp } from "@/context/AppContext";
 import ProductCard from "@/components/ProductCard";
 import { API_BASE, SITE_URL } from "@/lib/api";
@@ -15,6 +16,55 @@ import { trackViewContent } from "@/lib/metaPixel";
 import { EmbroideryCard } from "@/components/embroidery/EmbroideryCard";
 import { EmbroideryModal } from "@/components/embroidery/EmbroideryModal";
 import { EmbroideryCustomizationState } from "@/types/embroidery";
+import type { EmbroideryPrices } from "@/types/embroidery";
+
+type DetailVariant = {
+  size?: string;
+  colorHex?: string;
+  stockQuantity: number;
+};
+
+type DetailProduct = Product & {
+  variantId?: string | number;
+  variants?: ProductVariant[];
+};
+
+function isDetailVariant(variant: unknown): variant is DetailVariant {
+  if (typeof variant !== "object" || variant === null) return false;
+  return "stockQuantity" in variant &&
+    typeof variant.stockQuantity === "number" &&
+    (!("size" in variant) || typeof variant.size === "string") &&
+    (!("colorHex" in variant) || typeof variant.colorHex === "string");
+}
+
+type ProductReview = {
+  id?: number | string;
+  rating?: number;
+  body?: string;
+  comment?: string;
+  review?: string;
+  userName?: string;
+  reviewerName?: string;
+  userEmail?: string;
+  createdAt?: string;
+};
+
+type ServiceabilityCompany = {
+  etd?: string;
+  cod?: number;
+};
+
+type ServiceabilityResponse = {
+  status?: number;
+  message?: string;
+  data?: { available_courier_companies?: ServiceabilityCompany[] };
+};
+
+type EmbroideryConfig = {
+  colorPreviewImages?: Record<string, string>;
+  previewImage?: string;
+  prices?: Partial<EmbroideryPrices>;
+};
 
 function DetailAccordion({ title, children, defaultOpen = false }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -104,7 +154,7 @@ function LightboxZoomImage({ src, onError }: { src: string; onError?: () => void
   );
 }
 
-export default function ProductDetailClient({ initialProduct }: { initialProduct?: any }) {
+export default function ProductDetailClient({ initialProduct }: { initialProduct?: ApiProduct | null }) {
   const { slug } = useParams();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -126,11 +176,11 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
 
   const [fetched, setFetched] = useState<Product | null>(initialProduct ? mapApiProduct(initialProduct) : null);
   const [fetching, setFetching] = useState(false);
-  const p = fromList || fetched;
+  const p = (fromList || fetched) as DetailProduct | null;
 
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
-    setMounted(true);
+    queueMicrotask(() => setMounted(true));
     if (p) {
       try { trackViewContent(p); } catch {}
     }
@@ -156,10 +206,10 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
       const res = await fetch(`${API_BASE}/shipping/serviceability?pincode=${pincode}&weight=0.5&isCod=false`);
       const text = await res.text();
       try {
-        const data = JSON.parse(text);
-        if (data.status === 200 && data.data && data.data.available_courier_companies?.length > 0) {
-          const companies = data.data.available_courier_companies;
-          const etds = companies.map((c: any) => c.etd).filter(Boolean);
+        const data = JSON.parse(text) as ServiceabilityResponse;
+        const companies = data.data?.available_courier_companies || [];
+        if (data.status === 200 && companies.length > 0) {
+          const etds = companies.map((c) => c.etd).filter((etd): etd is string => Boolean(etd));
           let formattedEtd = "";
           if (etds.length > 0) {
             etds.sort();
@@ -174,7 +224,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
               formattedEtd = `${day}${suffix} ${month}`;
             }
           }
-          const codSupported = companies.some((c: any) => c.cod === 1);
+          const codSupported = companies.some((c) => c.cod === 1);
           setPincodeStatus({
             serviceable: true,
             etd: formattedEtd || undefined,
@@ -215,28 +265,28 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
         );
       }
       if (foundIdx !== -1 && foundIdx !== undefined && foundIdx !== null) {
-        setCi(foundIdx);
+        queueMicrotask(() => setCi(foundIdx));
       }
     }
   }, [p, colorParam]);
 
   // Clear validation errors when user selects options
   useEffect(() => {
-    if (ci !== null) setColorError(false);
+    if (ci !== null) queueMicrotask(() => setColorError(false));
   }, [ci]);
 
   useEffect(() => {
-    if (sz) setSizeError(false);
+    if (sz) queueMicrotask(() => setSizeError(false));
   }, [sz]);
 
   useEffect(() => {
-    if (btmSz) setBottomSizeError(false);
+    if (btmSz) queueMicrotask(() => setBottomSizeError(false));
   }, [btmSz]);
 
   const [qty, setQty] = useState(1);
   const [mainImg, setMainImg] = useState(0);
   const [brokenImages, setBrokenImages] = useState<Record<number, boolean>>({});
-  const [reviews, setReviews] = useState<any[]>([]);
+  const [reviews, setReviews] = useState<ProductReview[]>([]);
   const [reviewCount, setReviewCount] = useState(0);
   const [showReviewForm, setShowReviewForm] = useState(false);
   const [reviewForm, setReviewForm] = useState({ rating: 5, comment: "" });
@@ -250,7 +300,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
   const [embroideryState, setEmbroideryState] = useState<EmbroideryCustomizationState | null>(null);
 
   useEffect(() => {
-    if (isEmbroiderySelected !== null) setEmbroideryError(false);
+    if (isEmbroiderySelected !== null) queueMicrotask(() => setEmbroideryError(false));
   }, [isEmbroiderySelected]);
 
   const handleShare = () => {
@@ -268,7 +318,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
 
   useEffect(() => {
     if (fromList || fetched || !idOrSlug) return;
-    setFetching(true);
+    queueMicrotask(() => setFetching(true));
     const path = Number.isFinite(numericId)
       ? `${API_BASE}/products/${numericId}`
       : `${API_BASE}/products/slug/${encodeURIComponent(idOrSlug)}`;
@@ -290,13 +340,15 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
 
   // DO NOT auto-preselect size — user must choose
   useEffect(() => {
-    setSz("");
-    setBtmSz("");
+    queueMicrotask(() => {
+      setSz("");
+      setBtmSz("");
+    });
   }, [p?.id, ci]);
 
   useEffect(() => {
     if (!p) return;
-    setReviewCount(p.rev || 0);
+    queueMicrotask(() => setReviewCount(p.rev || 0));
     fetch(`${API_BASE}/products/${p.id}/reviews?size=50`)
       .then((r) => r.json())
       .then((d) => {
@@ -314,7 +366,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
       });
   }, [p?.id]);
 
-  useEffect(() => { setBrokenImages({}); setMainImg(0); }, [p?.id, ci]);
+  useEffect(() => { queueMicrotask(() => { setBrokenImages({}); setMainImg(0); }); }, [p?.id, ci]);
 
   const handleColorChange = (index: number) => {
     setCi(index);
@@ -444,14 +496,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
     setZoom(true);
   };
 
-  if ((fetching || (products.length === 0 && !fetched)) && !p) {
-    return <div className="min-h-screen flex items-center justify-center bg-slate-50"><div className="text-center text-slate-600">Loading product...</div></div>;
-  }
-  if (!p) {
-    return <div className="min-h-screen flex items-center justify-center bg-slate-50"><div className="text-center text-slate-600">Product not found.</div></div>;
-  }
-
-  const currentVariantId = (p as any).variantId || `${p.id}-${ci || 0}`;
+  const currentVariantId = p ? p.variantId || `${p.id}-${ci || 0}` : "";
   const related = useMemo(() => {
     if (!p || !products || products.length === 0) return [];
     
@@ -484,13 +529,16 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
       matches = [...matches, ...remaining];
     }
     
-    // Shuffle randomly to prevent always showing the same Maroon/Red items
-    const shuffled = [...matches].sort(() => 0.5 - Math.random());
-    
-    // Take top 4 and pre-select a random color variant for each to ensure stability during render
+    const stableOrder = (product: Product) => {
+      const key = `${p.id}:${product.id}`;
+      return Array.from(key).reduce((hash, character) => (hash * 31 + character.charCodeAt(0)) >>> 0, 7);
+    };
+    const shuffled = [...matches].sort((a, b) => stableOrder(a) - stableOrder(b));
+
+    // Select a stable color per related product so the selection does not change between renders.
     return shuffled.slice(0, 4).map(item => {
       const randomColorHex = item.clrs && item.clrs.length > 0
-        ? item.clrs[Math.floor(Math.random() * item.clrs.length)]
+        ? item.clrs[stableOrder(item) % item.clrs.length]
         : undefined;
       return {
         product: item,
@@ -498,6 +546,13 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
       };
     });
   }, [p, products]);
+
+  if ((fetching || (products.length === 0 && !fetched)) && !p) {
+    return <div className="min-h-screen flex items-center justify-center bg-slate-50"><div className="text-center text-slate-600">Loading product...</div></div>;
+  }
+  if (!p) {
+    return <div className="min-h-screen flex items-center justify-center bg-slate-50"><div className="text-center text-slate-600">Product not found.</div></div>;
+  }
 
   const visibleImageIndexes = colorImages.map((_, i) => i).filter((i) => !brokenImages[i]);
   const isVideo = (url: string) => /\.(mp4|webm|ogg|mov)$/i.test(url);
@@ -511,8 +566,9 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
     ? (reviews.reduce((s, r) => s + (r.rating || 5), 0) / reviews.length).toFixed(1)
     : reviewCount > 0 && p.rating ? Number(p.rating).toFixed(1) : null;
 
-  const isSet = (p as any).style?.toLowerCase() === "set";
-  const selectedVariant = ci !== null ? p.variants?.find((v: any) => v.size === sz && v.colorHex === p.clrs?.[ci]) : undefined;
+  const isSet = p.style?.toLowerCase() === "set";
+  const variants = Array.isArray(p.variants) ? p.variants.filter(isDetailVariant) : [];
+  const selectedVariant = ci !== null ? variants.find((v) => v.size === sz && v.colorHex === p.clrs?.[ci]) : undefined;
   const isOutOfStock = selectedVariant ? selectedVariant.stockQuantity <= 0 : false;
   const discount = p.origPrice ? Math.round(((p.origPrice - p.price) / p.origPrice) * 100) : 0;
 
@@ -552,7 +608,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
         "reviewCount": reviewCount
       },
       ...(reviews.length > 0 ? {
-        "review": reviews.slice(0, 5).map((r: any) => ({
+        "review": reviews.slice(0, 5).map((r) => ({
           "@type": "Review",
           "author": {
             "@type": "Person",
@@ -590,7 +646,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
 
   return (
     <div className="pdp-container">
-      <JsonLd data={productSchema as any} />
+      <JsonLd data={productSchema as Record<string, unknown>} />
       {/* PRO LIGHTBOX MODAL */}
       {zoom && mounted && typeof document !== "undefined" && createPortal(
         <div className="zoom-modal" onClick={() => setZoom(false)}>
@@ -668,14 +724,14 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
             }}
           >
             {p.videoUrl && (
-              <div className="pdp-main-image-item video-item" ref={el => { (imageRefs.current as any)[-1] = el }}>
+              <div className="pdp-main-image-item video-item" ref={el => { imageRefs.current[-1] = el }}>
                 <video src={p.videoUrl} autoPlay loop muted playsInline controls />
               </div>
             )}
             {visibleImageIndexes.map((i) => (
               <div
                 key={i}
-                ref={el => { (imageRefs.current as any)[i] = el }}
+                ref={el => { imageRefs.current[i] = el }}
                 className="pdp-main-image-item"
                 onClick={() => openLightbox(visibleImageIndexes.indexOf(i))}
               >
@@ -891,7 +947,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
                     baseScrubImage={colorImages[0] || (p.imgs?.[0] || '')}
                     embroideryPreviewImage={(() => {
                       try {
-                        const config = JSON.parse((p as any).embroideryConfig || '{}');
+                        const config = JSON.parse(p.embroideryConfig || '{}') as EmbroideryConfig;
                         const colorName = ci !== null ? (p.clrNms?.[ci] || '') : '';
                         const colorHex = ci !== null ? (p.clrs?.[ci] || '') : '';
                         const colorImagesFirst = colorImages && colorImages[0] ? colorImages[0] : '';
@@ -927,7 +983,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
                     selectedColorName={ci !== null ? (p.clrNms?.[ci] || p.clrs?.[ci]) : 'Navy Blue'}
                     customPrices={(() => {
                       try {
-                        return JSON.parse((p as any).embroideryConfig || '{}')?.prices;
+                        return (JSON.parse(p.embroideryConfig || '{}') as EmbroideryConfig).prices;
                       } catch {
                         return undefined;
                       }
@@ -1006,13 +1062,13 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
 
                     setTimeout(() => {
                       const finalSize = isSet ? `Top: ${sz} / Bot: ${btmSz}` : sz;
-                      const finalEmbroidery = isEmbroiderySelected 
-                        ? (embroideryState || {
-                            line1: "",
-                            line2: "",
-                            selectedOption: "Name",
-                            totalEmbroideryPrice: 99
-                          })
+                      const finalEmbroidery = isEmbroiderySelected
+                        ? {
+                            line1: embroideryState?.line1 || "",
+                            line2: embroideryState?.line2 || "",
+                            selectedOption: embroideryState?.selectedOption || "top",
+                            totalEmbroideryPrice: embroideryState?.totalEmbroideryPrice || 99,
+                          }
                         : undefined;
                       addToCart(p, ci ?? 0, finalSize || 'M', qty, finalEmbroidery);
                       setIsAdding(false);
@@ -1230,7 +1286,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
             {/* Rating Distribution Bars */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxWidth: '320px', width: '100%' }}>
               {[5, 4, 3, 2, 1].map(stars => {
-                const count = reviews.filter((r: any) => (r.rating || 5) === stars).length;
+                const count = reviews.filter((r) => (r.rating || 5) === stars).length;
                 const pct = reviewCount > 0 ? Math.round((count / reviewCount) * 100) : 0;
                 return (
                   <div key={stars} style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '12px', fontWeight: 600, color: '#475569' }}>
@@ -1341,7 +1397,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
                       </div>
                     </div>
                     <p style={{ fontSize: '14px', color: '#334155', lineHeight: 1.6, margin: 0, fontWeight: 500 }}>
-                      "{rv.review || rv.comment || rv.body || 'Excellent quality and comfortable fit!'}"
+                      &quot;{rv.review || rv.comment || rv.body || 'Excellent quality and comfortable fit!'}&quot;
                     </p>
                   </div>
 
@@ -1440,13 +1496,13 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
 
             setTimeout(() => {
               const finalSize = isSet ? `Top: ${sz} / Bot: ${btmSz}` : sz;
-              const finalEmbroidery = isEmbroiderySelected 
-                ? (embroideryState || {
-                    line1: "",
-                    line2: "",
-                    selectedOption: "Name",
-                    totalEmbroideryPrice: 99
-                  })
+              const finalEmbroidery = isEmbroiderySelected
+                ? {
+                    line1: embroideryState?.line1 || "",
+                    line2: embroideryState?.line2 || "",
+                    selectedOption: embroideryState?.selectedOption || "top",
+                    totalEmbroideryPrice: embroideryState?.totalEmbroideryPrice || 99,
+                  }
                 : undefined;
               addToCart(p, ci ?? 0, finalSize || 'M', qty, finalEmbroidery);
               setIsAdding(false);
@@ -1563,7 +1619,7 @@ export default function ProductDetailClient({ initialProduct }: { initialProduct
                 /* MEN'S SIZE CHART */
                 <>
                   <div style={{ background: '#0b2545', color: '#ffffff', textTransform: 'uppercase', padding: '14px 20px', textAlign: 'center', fontSize: '16px', fontWeight: 900, letterSpacing: '1px', borderRadius: '12px 12px 0 0', marginBottom: '20px' }}>
-                    MEN'S APPAREL SIZE CHART
+                    MEN&apos;S APPAREL SIZE CHART
                   </div>
 
                   {/* 1. MEN'S TOP SIZE CHART */}

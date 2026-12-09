@@ -7,8 +7,22 @@ import { useSearchParams, useRouter } from "next/navigation";
 import ProductCard from "@/components/ProductCard";
 import ExpandableDescription from "@/components/ExpandableDescription";
 import { fmt } from "@/lib/data";
+import type { Product, ProductVariant } from "@/lib/data";
 import { useApp } from "@/context/AppContext";
 import { findCategoryBySlug, flattenCategoryTree, productMatchesCategory, findAncestors } from "@/lib/categoryUtils";
+
+type CatalogProduct = Product & {
+  variantId: number | string;
+  displayColorHex: string;
+  displayColorName: string;
+  displayImage?: string;
+  allColors?: string[];
+  variants?: ProductVariant[];
+};
+
+type CatalogCategory = { id: string; l: string; depth: number };
+type ColorOption = { name: string; hexCode: string };
+type SizeOption = { name?: string; sizeValue?: string };
 
 function ProductsContent() {
   const searchParams = useSearchParams();
@@ -63,14 +77,16 @@ function ProductsContent() {
   )).sort();
 
   useEffect(() => {
-    setCat(initCat);
-    setColorFilter(initColor);
-    setSizeFilter(initSize);
-    setGen(initGen);
-    setTypeFilter(initType);
-    setMinP(searchParams.get("minP") || "");
-    setMaxP(searchParams.get("maxP") || "");
-    setPg(1);
+    queueMicrotask(() => {
+      setCat(initCat);
+      setColorFilter(initColor);
+      setSizeFilter(initSize);
+      setGen(initGen);
+      setTypeFilter(initType);
+      setMinP(searchParams.get("minP") || "");
+      setMaxP(searchParams.get("maxP") || "");
+      setPg(1);
+    });
   }, [initCat, initColor, initSize, initFabric, initFit, initGen, initType, searchParams]);
 
   useEffect(() => {
@@ -118,7 +134,7 @@ function ProductsContent() {
   const PER = 9;
 
   // 1. COLLECT ALL INDIVIDUAL VARIANT ENTRIES
-  let flattened: any[] = [];
+  const flattened: CatalogProduct[] = [];
   products.forEach(p => {
     if (p.clrs && p.clrs.length > 0) {
       p.clrs.forEach((colorHex, idx) => {
@@ -128,11 +144,11 @@ function ProductsContent() {
           displayColorHex: colorHex,
           displayColorName: p.clrNms?.[idx] || "",
           displayImage: p.clrImgs?.[colorHex]?.[0] || p.imgs?.[0],
-          allColors: p.clrs // Keep this so they can still switch inside the PDP
+          allColors: p.clrs, // Keep this so they can still switch inside the PDP
         });
       });
     } else {
-      flattened.push({ ...p, variantId: p.id });
+      flattened.push({ ...p, variantId: p.id, displayColorHex: "", displayColorName: "" });
     }
   });
 
@@ -175,10 +191,12 @@ function ProductsContent() {
   });
 
   const availableColorNames = new Set(baseSubset.map(p => p.displayColorName?.toLowerCase()));
+  const colorOptions = colors as unknown as ColorOption[];
+  const sizeOptions = sizes as unknown as SizeOption[];
   const availableSizesSet = new Set<string>();
   baseSubset.forEach(p => {
     if (p.sizes) p.sizes.forEach((s: string) => availableSizesSet.add(s.toUpperCase()));
-    if (p.variants) p.variants.forEach((v: any) => { if (v.size) availableSizesSet.add(v.size.toUpperCase()); });
+    if (p.variants) p.variants.forEach((v) => { if (v.size) availableSizesSet.add(v.size.toUpperCase()); });
   });
 
   // 3. APPLY COLOR/SIZE FILTERS
@@ -193,8 +211,8 @@ function ProductsContent() {
 
     // Size Filter
     if (sizeFilter) {
-      const sizeMatch = (p as any).sizes?.some((s: string) => s.toUpperCase() === sizeFilter.toUpperCase()) ||
-        (p as any).variants?.some((v: any) => v.size?.toUpperCase() === sizeFilter.toUpperCase());
+      const sizeMatch = p.sizes?.some((s) => s.toUpperCase() === sizeFilter.toUpperCase()) ||
+        p.variants?.some((v) => v.size?.toUpperCase() === sizeFilter.toUpperCase());
       if (!sizeMatch) return false;
     }
 
@@ -313,7 +331,7 @@ function ProductsContent() {
   const isSurgicalMode = (genKey !== "men" && genKey !== "women") && (isSurgical || catKey.includes('surgical') || catKey.includes('surgeon'));
 
   // DYNAMIC CATEGORY MAPPING
-  let dynamicCats: any[] = [];
+  let dynamicCats: CatalogCategory[] = [];
   if (isSurgicalMode) {
     const root = findCategoryBySlug(categoryTree, "surgical-wear");
     if (root?.children) {
@@ -337,7 +355,7 @@ function ProductsContent() {
 
   const cats = dynamicCats;
 
-  let rawCatLabel = cat !== 'all' ? (findCategoryBySlug(categoryTree, cat)?.name || cat.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')) : null;
+  const rawCatLabel = cat !== 'all' ? (findCategoryBySlug(categoryTree, cat)?.name || cat.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')) : null;
 
   // Type-based label for home page category cards
   const typeLabels: Record<string, string> = {
@@ -352,7 +370,7 @@ function ProductsContent() {
   };
   const typeLabelActive = typeFilter ? (typeLabels[typeFilter.toLowerCase()] || typeFilter) : null;
 
-  let activeCatLabel = typeLabelActive || cats.find((c: any) => c.id === cat)?.l || rawCatLabel || (gen !== 'all' ? (gen.charAt(0).toUpperCase() + gen.slice(1) + " Collection") : "All Products");
+  const activeCatLabel = typeLabelActive || cats.find((c) => c.id === cat)?.l || rawCatLabel || (gen !== 'all' ? (gen.charAt(0).toUpperCase() + gen.slice(1) + " Collection") : "All Products");
 
   const S3 = "https://d2tnzshqdaedbc.cloudfront.net";
 
@@ -677,11 +695,11 @@ function ProductsContent() {
               </div>
 
               {/* COLORS */}
-              {colors.filter((c: any) => availableColorNames.has(c.name?.toLowerCase())).length > 0 && (
+              {colorOptions.filter((c) => availableColorNames.has(c.name?.toLowerCase())).length > 0 && (
                 <div className="sb3-section">
                   <div className="sb3-sec-hd">COLOURS</div>
                   <div className="sb3-color-grid">
-                    {colors.filter((c: any) => availableColorNames.has(c.name?.toLowerCase())).map((c: any) => (
+                    {colorOptions.filter((c) => availableColorNames.has(c.name?.toLowerCase())).map((c) => (
                       <div
                         key={c.name}
                         className={`sb3-color-item${colorFilter === c.name ? " active" : ""}`}
@@ -699,12 +717,12 @@ function ProductsContent() {
               )}
 
               {/* SIZES */}
-              {sizes.filter((s: any) => availableSizesSet.has((s.sizeValue || s.name).toUpperCase())).length > 0 && (
+              {sizeOptions.filter((s) => availableSizesSet.has((s.sizeValue || s.name || "").toUpperCase())).length > 0 && (
                 <div className="sb3-section">
                   <div className="sb3-sec-hd">SIZE</div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-                    {sizes.filter((s: any) => availableSizesSet.has((s.sizeValue || s.name).toUpperCase())).map((s: any) => {
-                      const val = s.sizeValue || s.name;
+                    {sizeOptions.filter((s) => availableSizesSet.has((s.sizeValue || s.name || "").toUpperCase())).map((s) => {
+                      const val = s.sizeValue || s.name || "";
                       return (
                         <button
                           key={val}
@@ -925,12 +943,6 @@ function SmartBanner({ base, title }: { base: string; title: string; }) {
   const [srcMob, setSrcMob] = React.useState(base + "-mob.jpg");
   const [failed, setFailed] = React.useState(false);
 
-  React.useEffect(() => {
-    setSrc(base + ".jpg");
-    setSrcMob(base + "-mob.jpg");
-    setFailed(false);
-  }, [base]);
-
   const tryNext = () => {
     if (src.endsWith(".jpg")) { setSrc(base + ".png"); }
     else if (src.endsWith(".png")) { setSrc(base + ".webp"); }
@@ -950,8 +962,8 @@ function SmartBanner({ base, title }: { base: string; title: string; }) {
   return (
     <div className="cat-banner">
       <picture style={{ display: "block", width: "100%" }}>
-        <source media="(max-width: 768px)" srcSet={srcMob} onError={tryNextMob as any} />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <source media="(max-width: 768px)" srcSet={srcMob} onError={tryNextMob} />
+        { }
         <img
           src={src}
           alt={title}

@@ -3,14 +3,21 @@ import { SITE_URL } from "@/lib/api";
 import { serverFetchJson } from "@/lib/server-api";
 import JsonLd from "@/components/JsonLd";
 import ProductDetailClient from "./ProductDetailClient";
+import type { ApiProduct } from "@/lib/data";
 
 export const revalidate = 0;
 
 type PageProps = { params: Promise<{ slug: string }> };
+type ProductCategory = { name?: string };
+type ServerProduct = ApiProduct & {
+  category?: ProductCategory;
+  subcategory?: ProductCategory;
+  stock?: number;
+};
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const product = await serverFetchJson<any>(`/products/slug/${encodeURIComponent(slug)}`, 0);
+  const product = await serverFetchJson<ServerProduct>(`/products/slug/${encodeURIComponent(slug)}`, 0);
   if (!product) return { title: "Product" };
   const rawName = product.seoTitle || product.name || "Product";
   const title = rawName.toLowerCase().includes("medvarn") ? rawName : `${rawName} - Medvarn Scrub Suits & Medical Apparel`;
@@ -50,7 +57,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function ProductPage({ params }: PageProps) {
   const { slug } = await params;
-  const product = await serverFetchJson<any>(`/products/slug/${encodeURIComponent(slug)}`, 0);
+  const product = await serverFetchJson<ServerProduct>(`/products/slug/${encodeURIComponent(slug)}`, 0);
 
   const productSchema = product
     ? {
@@ -70,7 +77,7 @@ export default async function ProductPage({ params }: PageProps) {
           price: product.price,
           priceValidUntil: "2027-12-31",
           itemCondition: "https://schema.org/NewCondition",
-          availability: product.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+          availability: (product.stock ?? 0) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
           seller: { "@type": "Organization", name: "Medvarn" },
           hasMerchantReturnPolicy: {
             "@type": "MerchantReturnPolicy",

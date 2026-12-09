@@ -91,7 +91,7 @@ export default function AdminSettings() {
                   <div className="fg">
                     <label>Current Key ID</label>
                     <input type="text" placeholder="Leave blank to keep existing key..." style={inp} readOnly
-                      defaultValue="rzp_test_SvSsw..." />
+                      defaultValue="" />
                   </div>
                   <div className="fg">
                     <label>New Razorpay Key ID <span style={{ color: '#888', fontWeight: 400 }}>(rzp_live_... or rzp_test_...)</span></label>

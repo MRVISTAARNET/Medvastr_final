@@ -1,11 +1,12 @@
 declare global {
   interface Window {
-    fbq?: (...args: any[]) => void;
-    gtag?: (...args: any[]) => void;
+    fbq?: (...args: unknown[]) => void;
+    gtag?: (...args: unknown[]) => void;
+    dataLayer?: Array<Record<string, unknown>>;
   }
 }
 
-export const trackMetaEvent = (event: string, data?: Record<string, any>) => {
+export const trackMetaEvent = (event: string, data?: Record<string, unknown>) => {
   if (typeof window !== "undefined" && window.fbq) {
     try {
       if (data) {
@@ -92,14 +93,14 @@ export const trackPurchase = (
   // Track Google Tag Manager (GTM) & GA4 Ecommerce Purchase Event via dataLayer
   if (typeof window !== "undefined") {
     try {
-      (window as any).dataLayer = (window as any).dataLayer || [];
-      (window as any).dataLayer.push({
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push({
         event: "purchase",
         ecommerce: {
           transaction_id: String(orderId),
           value: Number(totalValue),
           currency: "INR",
-          items: (cart || []).map((i: any) => ({
+          items: (cart || []).map((i: { id: number; name?: string; short?: string; price: number; qty?: number }) => ({
             item_id: String(i.id),
             item_name: i.name || i.short || "Medical Apparel",
             price: Number(i.price),

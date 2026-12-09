@@ -6,6 +6,39 @@ import { INITIAL_ADMIN_DATA, fmt, fmtNum, fmtDate } from '@/lib/data';
 import Link from 'next/link';
 import { API_BASE, authHeaders } from '@/lib/api';
 
+interface DashboardRecentOrder {
+  id: number;
+  orderNumber: string;
+  shippingPhone?: string;
+  items?: unknown[];
+  totalAmount: number;
+  status: string;
+  createdAt: string;
+  shippingCity?: string;
+  paymentMethod?: string;
+}
+
+interface DashboardApiResponse {
+  success: boolean;
+  data: {
+    totalRevenue: number;
+    totalOrders: number;
+    totalCustomers: number;
+    totalProducts: number;
+    ordersToday: number;
+    recentOrders: DashboardRecentOrder[];
+  };
+}
+
+interface DashboardStatCardProps {
+  ico: string;
+  label: string;
+  val: React.ReactNode;
+  sub: string;
+  dir: 'up' | 'dn' | 'neu';
+  bg: string;
+}
+
 export default function AdminDashboard() {
   const [data, setData] = useState(INITIAL_ADMIN_DATA);
   const [loading, setLoading] = useState(true);
@@ -17,7 +50,7 @@ export default function AdminDashboard() {
         const res = await fetch(`${API_BASE}/admin/dashboard`, {
           headers: authHeaders(token)
         });
-        const json = await res.json();
+        const json: DashboardApiResponse = await res.json();
         if (json.success) {
           const d = json.data;
           setData({
@@ -32,7 +65,7 @@ export default function AdminDashboard() {
               growth: 0,
               ratingAvg: 4.8
             },
-            orders: d.recentOrders.map((o: any) => ({
+            orders: d.recentOrders.map((o) => ({
               id: o.id,
               num: o.orderNumber,
               customer: 'Customer', // Backend might need to provide name
@@ -62,7 +95,7 @@ export default function AdminDashboard() {
     : 100;
 
   const statusBadge = (s: string) => {
-    const map: any = {
+    const map: Record<string, string> = {
       DELIVERED: 'b-grn', SHIPPED: 'b-blue',
       PROCESSING: 'b-warn', PENDING: 'b-purple',
       CANCELLED: 'b-red', REFUNDED: 'b-gray',
@@ -197,7 +230,7 @@ export default function AdminDashboard() {
   );
 }
 
-function StatCard({ ico, label, val, sub, dir, bg }: any) {
+function StatCard({ ico, label, val, sub, dir, bg }: DashboardStatCardProps) {
   return (
     <div className="stat-card">
       <div className="stat-top">

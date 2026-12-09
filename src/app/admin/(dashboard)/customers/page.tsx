@@ -5,8 +5,55 @@ import AdminTopbar from '@/components/admin/AdminTopbar';
 import { fmt, fmtNum, fmtDate } from '@/lib/data';
 import { API_BASE } from '@/lib/api';
 
+interface CustomerUserRecord {
+  id: number;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  createdAt?: string;
+  role?: string;
+}
+
+interface CustomerOrderRecord {
+  id: number;
+  userEmail?: string;
+  user?: {
+    email?: string;
+    phone?: string;
+    firstName?: string;
+    lastName?: string;
+  } | null;
+  shippingPhone?: string;
+  shippingName?: string;
+  shippingCity?: string;
+  createdAt?: string;
+  totalAmount?: number;
+}
+
+interface AdminCustomer {
+  id: number | string;
+  name: string;
+  email: string;
+  phone: string;
+  orders: number;
+  spent: number;
+  city: string;
+  joined: string;
+  role: string;
+}
+
+interface CustomerStatCardProps {
+  ico: string;
+  label: string;
+  val: React.ReactNode;
+  sub: string;
+  dir: 'up' | 'dn' | 'neu';
+  bg: string;
+}
+
 export default function AdminCustomers() {
-  const [customers, setCustomers] = useState<any[]>([]);
+  const [customers, setCustomers] = useState<AdminCustomer[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
 
@@ -42,14 +89,14 @@ export default function AdminCustomers() {
         const usersData = await usersRes.json();
         const ordersData = await ordersRes.json();
 
-        const rawUsers = usersData.success ? (usersData.data?.content || usersData.data || []) : [];
-        const allOrders = ordersData.success ? (ordersData.data?.content || ordersData.data || []) : [];
+        const rawUsers: CustomerUserRecord[] = usersData.success ? (usersData.data?.content || usersData.data || []) : [];
+        const allOrders: CustomerOrderRecord[] = ordersData.success ? (ordersData.data?.content || ordersData.data || []) : [];
 
         // Build customer map indexed by email / phone
-        const customerMap = new Map<string, any>();
+        const customerMap = new Map<string, AdminCustomer>();
 
         // 1. Add registered users
-        rawUsers.forEach((u: any) => {
+        rawUsers.forEach((u) => {
           const key = (u.email || u.phone || `user_${u.id}`).toLowerCase();
           customerMap.set(key, {
             id: u.id,
@@ -65,7 +112,7 @@ export default function AdminCustomers() {
         });
 
         // 2. Aggregate order details & add guest buyers
-        allOrders.forEach((o: any) => {
+        allOrders.forEach((o) => {
           const email = o.userEmail || (o.user && o.user.email);
           const phone = o.shippingPhone || (o.user && o.user.phone);
           const name = o.shippingName || (o.user ? `${o.user.firstName || ''} ${o.user.lastName || ''}`.trim() : 'Guest Customer');
@@ -131,12 +178,12 @@ export default function AdminCustomers() {
     (c.phone && c.phone.includes(search))
   );
 
-  const maxSpent = customers.length > 0 ? Math.max(...customers.map((c: any) => c.spent || 0)) : 0;
+  const maxSpent = customers.length > 0 ? Math.max(...customers.map((c) => c.spent || 0)) : 0;
   const avgOrders = customers.length > 0 ? (
-    customers.reduce((s: number, c: any) => s + (c.orders || 0), 0) / customers.length
+    customers.reduce((s, c) => s + (c.orders || 0), 0) / customers.length
   ).toFixed(1) : '0';
   const avgSpent = customers.length > 0 ?
-    customers.reduce((s: number, c: any) => s + (c.spent || 0), 0) / customers.length : 0;
+    customers.reduce((s, c) => s + (c.spent || 0), 0) / customers.length : 0;
 
   if (loading) {
     return (
@@ -198,7 +245,7 @@ export default function AdminCustomers() {
                 </tr>
               </thead>
               <tbody>
-                {filteredCustomers.map((c: any) => (
+                {filteredCustomers.map((c) => (
                   <tr key={c.id}>
                     <td>
                       <div className="td-flex">
@@ -247,7 +294,7 @@ export default function AdminCustomers() {
   );
 }
 
-function StatCard({ ico, label, val, sub, dir, bg }: any) {
+function StatCard({ ico, label, val, sub, dir, bg }: CustomerStatCardProps) {
   return (
     <div className="stat-card">
       <div className="stat-top">

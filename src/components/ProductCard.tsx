@@ -5,8 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Product, fmt } from "@/lib/data";
-import { useApp } from "@/context/AppContext";
-import { getImagesForColor, getSizesForColor } from "@/lib/productUtils";
+import { getImagesForColor } from "@/lib/productUtils";
 
 interface PCardProps {
   p: Product;
@@ -14,15 +13,14 @@ interface PCardProps {
 }
 
 export default function ProductCard({ p, forceColor }: PCardProps) {
-  const { addToCart } = useApp();
   const router = useRouter();
   const initialCi = useMemo(() => {
     if (forceColor && p.clrs) {
       const idx = p.clrs.indexOf(forceColor);
       if (idx !== -1) return idx;
     }
-    if ((p as any).displayColorHex && p.clrs) {
-      const idx = p.clrs.indexOf((p as any).displayColorHex);
+    if (p.displayColorHex && p.clrs) {
+      const idx = p.clrs.indexOf(p.displayColorHex);
       if (idx !== -1) return idx;
     }
     
@@ -42,7 +40,6 @@ export default function ProductCard({ p, forceColor }: PCardProps) {
 
   const [ci, setCi] = useState(initialCi); // Color Index
   const [ii, setIi] = useState(0); // Image Index within color
-  const currentVariantId = (p as any).variantId || `${p.id}-${ci}`;
 
   const productPath = useMemo(() => {
     const base = `/product/${p.slug || p.id}`;
@@ -54,13 +51,6 @@ export default function ProductCard({ p, forceColor }: PCardProps) {
 
   const colorImages = useMemo(() => getImagesForColor(p, ci), [p, ci]);
   const displayImg = colorImages[ii] || colorImages[0] || "";
-
-  const defaultSize = useMemo(() => {
-    const sizes = getSizesForColor(p, ci);
-    return sizes[0] || p.sizes?.[0] || "M";
-  }, [p, ci]);
-
-  const discount = p.origPrice ? Math.round(((p.origPrice - p.price) / p.origPrice) * 100) : 0;
 
   // Handle color change - reset image index
   const handleColorChange = (e: React.MouseEvent, index: number) => {
@@ -81,14 +71,10 @@ export default function ProductCard({ p, forceColor }: PCardProps) {
     setIi((prev) => (prev - 1 + colorImages.length) % colorImages.length);
   };
 
-  const [hover, setHover] = useState(false);
-
   return (
     <div
       className="pc-modern h-full flex flex-col"
       onClick={() => router.push(productPath)}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
       style={{ cursor: "pointer" }}
     >
       {/* Image Container */}

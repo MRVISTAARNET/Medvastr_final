@@ -8,6 +8,133 @@ import { useApp } from '@/context/AppContext';
 import { API_BASE, authHeaders, getToken, normalizeMediaUrl } from '@/lib/api';
 import { toJpeg } from 'html-to-image';
 import JsBarcode from 'jsbarcode';
+import type { Product } from '@/lib/data';
+
+interface ProductVariant {
+  id?: number;
+  sku?: string;
+  barcode?: string;
+  size?: string;
+  colorName?: string;
+  colorHex?: string;
+  stockQuantity?: number;
+  variantPrice?: number;
+  variantOriginalPrice?: number;
+  imageUrl?: string;
+  active?: boolean;
+}
+
+interface ProductImage {
+  imageUrl?: string;
+  url?: string;
+}
+
+type AdminProduct = Omit<Product, 'variants'> & {
+  variants?: ProductVariant[];
+  brand?: string;
+  gender?: string;
+  fabric?: string;
+  emoji?: string;
+  bgColor?: string;
+  fabricDetail?: string;
+  stretchType?: string;
+  style?: string;
+  styleId?: string;
+  originalPrice?: number;
+  origPrice?: number;
+  tax?: number;
+  active?: boolean;
+  codDisabled?: boolean;
+  categoryId?: number;
+  catId?: number;
+  subcategoryId?: number;
+  childCategoryId?: number;
+  categoryIds?: string;
+  sizes?: string[];
+  colorNames?: string[];
+  clrNms?: string[];
+  imageUrls?: string[];
+  images?: Array<string | ProductImage>;
+  weight?: string | number;
+  wt?: string;
+  description?: string;
+  shortDescription?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  seoKeywords?: string;
+  material?: string;
+  careInstructions?: string;
+  fit?: string;
+  pocketCount?: number;
+  stock?: number;
+  embroideryEnabled?: boolean | string | number;
+  embroideryConfig?: string;
+};
+
+type ProductTab = 'basic' | 'pricing' | 'inventory' | 'media' | 'seo' | 'embroidery';
+
+interface ProductForm {
+  name: string;
+  brand: string;
+  gender: string;
+  style: string;
+  parentId: string | number;
+  subCategoryId: string | number;
+  childCategoryId: string | number;
+  price: number | string;
+  origPrice: number | string;
+  tax: number | string;
+  type: string;
+  description: string;
+  fabric: string;
+  sizes: string;
+  clrs: string;
+  sku: string;
+  stock: number | string;
+  imgs: string[];
+  imgsByColor: Record<string, string[]>;
+  videoUrl: string;
+  active: boolean | string;
+  badge: string;
+  fit: string;
+  pocketCount: number | string;
+  weightValue: number | string;
+  weightUnit: string;
+  careInstructions: string;
+  shortDescription: string;
+  material: string;
+  seoTitle: string;
+  seoDescription: string;
+  seoKeywords: string;
+  codDisabled: boolean | string;
+  embroideryEnabled?: boolean | string | number;
+  embroideryPreviewImage?: string;
+  embroideryColorPreviewImages?: Record<string, string>;
+  embroideryBundlePrice?: number | string;
+  embroideryBundleOrigPrice?: number | string;
+  embroideryTopPrice?: number | string;
+  embroideryBottomPrice?: number | string;
+  embroideryLogoPrice?: number | string;
+  emoji?: string;
+  bgColor?: string;
+  fabricDetail?: string;
+  stretchType?: string;
+}
+
+interface ProductCategory {
+  id: number | string;
+  name: string;
+  children?: ProductCategory[];
+}
+
+interface ProductSaveResponse {
+  success?: boolean;
+  message?: string;
+  error?: string;
+}
+
+const isEnabled = (value: boolean | string | number | undefined) =>
+  value === true || value === 'true' || value === 1;
 
 function BarcodeImage({ value }: { value: string }) {
   const svgRef = useRef<SVGSVGElement>(null);
@@ -79,7 +206,7 @@ function generateVariantSku(gender: string, style: string, name: string, color: 
   return `${gPrefix}-${stylePrefix}-${pPrefix}-${cPrefix}-${sPrefix}`;
 }
 
-const downloadCSV = (data: any[], fileName: string) => {
+const downloadCSV = <T extends object>(data: T[], fileName: string) => {
   if (!data || !data.length) return;
   const headers = Object.keys(data[0]).join(',');
   const rows = data.map(obj =>
@@ -93,13 +220,13 @@ const downloadCSV = (data: any[], fileName: string) => {
 };
 
 // Full listing sheet — every field that exists in the Add Product form
-const exportListingSheet = (products: any[]) => {
+const exportListingSheet = (products: AdminProduct[]) => {
   if (!products || !products.length) return alert('No products to export.');
   const rows = products.map(p => {
     const clrNames = (p.clrNms || p.colorNames || []).join(', ');
     const sizes = (p.sizes || []).join(', ');
     const weight = p.weight || p.wt || '';
-    const numWeight = parseFloat(weight) || '';
+    const numWeight = parseFloat(String(weight)) || '';
     const weightUnit = weight.toString().toLowerCase().includes('g') && !weight.toString().toLowerCase().includes('kg') ? 'g' : 'kg';
     const primaryImg = (p.imageUrls || p.imgs || [])[0] || '';
     const allImgs = (p.imageUrls || p.imgs || []).join(' | ');
@@ -144,7 +271,7 @@ const exportListingSheet = (products: any[]) => {
       'All Images (pipe-separated)': allImgs,
       'Video URL': p.videoUrl || '',
       'Total Variants': (p.variants || []).length,
-      'Variant SKUs': (p.variants || []).map((v: any) => v.sku).join(' | '),
+      'Variant SKUs': (p.variants || []).map((v) => v.sku).join(' | '),
     };
   });
   const date = new Date().toISOString().slice(0, 10);
@@ -154,14 +281,14 @@ const exportListingSheet = (products: any[]) => {
 export default function AdminProducts() {
   const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState<'basic' | 'pricing' | 'inventory' | 'media' | 'seo' | 'embroidery'>('basic');
+  const [editingProduct, setEditingProduct] = useState<AdminProduct | null>(null);
+  const [activeTab, setActiveTab] = useState<ProductTab>('basic');
   const [uploadingState, setUploadingState] = useState<{ active: boolean; current: number; total: number; filename: string }>({ active: false, current: 0, total: 0, filename: '' });
   const [isSaving, setIsSaving] = useState(false);
 
   const { products, categoryTree, refreshProducts } = useApp();
 
-  const [form, setForm] = useState<any>({
+  const [form, setForm] = useState<ProductForm>({
     name: '',
     brand: 'Medvarn',
     gender: 'Men',
@@ -198,10 +325,11 @@ export default function AdminProducts() {
   });
 
   useEffect(() => {
+    void Promise.resolve().then(() => {
     if (editingProduct) {
       let wv = '0.5';
       let wu = 'kg';
-      const rawW = editingProduct.weight || editingProduct.wt || '';
+      const rawW = String(editingProduct.weight || editingProduct.wt || '');
       if (rawW) {
         const num = parseFloat(rawW);
         if (!isNaN(num)) {
@@ -212,9 +340,13 @@ export default function AdminProducts() {
 
       setForm({
         ...editingProduct,
+        brand: editingProduct.brand || 'Medvarn',
         gender: editingProduct.gen || editingProduct.gender || 'Men',
+        tax: editingProduct.tax ?? 0,
+        active: editingProduct.active ?? true,
         fabric: editingProduct.fab || editingProduct.fabric || '',
         description: editingProduct.desc || editingProduct.description || '',
+        shortDescription: editingProduct.shortDescription || '',
         emoji: editingProduct.emo || editingProduct.emoji || '🥼',
         bgColor: editingProduct.bg || editingProduct.bgColor || '#f0f0f0',
         fabricDetail: editingProduct.fabD || editingProduct.fabricDetail || '',
@@ -222,13 +354,15 @@ export default function AdminProducts() {
         pocketCount: editingProduct.pockets || editingProduct.pocketCount || 0,
         careInstructions: editingProduct.care || editingProduct.careInstructions || '',
         stock: editingProduct.variants?.[0]?.stockQuantity ?? 100,
+        sku: editingProduct.sku || '',
+        videoUrl: editingProduct.videoUrl || '',
         parentId: editingProduct.categoryId || editingProduct.catId || (editingProduct.categoryIds ? editingProduct.categoryIds.split(',')[0] : '') || '',
         subCategoryId: editingProduct.subcategoryId || (editingProduct.categoryIds ? editingProduct.categoryIds.split(',')[1] : '') || '',
         childCategoryId: editingProduct.childCategoryId || (editingProduct.categoryIds ? editingProduct.categoryIds.split(',')[2] : '') || '',
         style: editingProduct.styleId || editingProduct.style || 'Standard',
         origPrice: editingProduct.originalPrice || editingProduct.origPrice || 0,
         imgs: (() => {
-          const rawList = editingProduct.imageUrls || editingProduct.imgs || (editingProduct.images ? editingProduct.images.map((img: any) => typeof img === 'string' ? img : (img.imageUrl || img.url)) : []);
+          const rawList = editingProduct.imageUrls || editingProduct.imgs || (editingProduct.images ? editingProduct.images.map((img) => typeof img === 'string' ? img : (img.imageUrl || img.url)) : []);
           return (rawList || []).map((u: string) => u ? u.replace(/https?:\/\/api\.medvastr\.com/g, 'https://api.medvarn.com') : '').filter(Boolean);
         })(),
         imgsByColor: editingProduct.clrImgs || {},
@@ -241,7 +375,7 @@ export default function AdminProducts() {
         weightValue: wv,
         weightUnit: wu,
         codDisabled: editingProduct.codDisabled ?? false,
-        embroideryEnabled: editingProduct.embroideryEnabled === true || (editingProduct.embroideryEnabled as any) === 'true' || (editingProduct.embroideryEnabled as any) === 1,
+        embroideryEnabled: isEnabled(editingProduct.embroideryEnabled),
         embroideryPreviewImage: (() => {
           try { return JSON.parse(editingProduct.embroideryConfig || '{}')?.previewImage || ''; } catch { return ''; }
         })(),
@@ -274,6 +408,7 @@ export default function AdminProducts() {
         embroideryEnabled: false, embroideryPreviewImage: '', embroideryColorPreviewImages: {}, embroideryBundlePrice: 99, embroideryBundleOrigPrice: 199, embroideryTopPrice: 99, embroideryBottomPrice: 99, embroideryLogoPrice: 100
       });
     }
+    });
   }, [editingProduct, isModalOpen]);
 
   // COLOR UTILS
@@ -292,7 +427,7 @@ export default function AdminProducts() {
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { id, value } = e.target;
     const key = id.replace('p-', '');
-    setForm((prev: any) => {
+    setForm((prev) => {
       const next = { ...prev, [key]: value };
       if (key === 'parentId') {
         next.subCategoryId = '';
@@ -316,17 +451,17 @@ export default function AdminProducts() {
       list[index] = list[index + 1];
       list[index + 1] = temp;
     }
-    setForm((prev: any) => ({ ...prev, imgs: list }));
+    setForm((prev) => ({ ...prev, imgs: list }));
   };
 
   const selectPrimaryImage = (url: string) => {
     // Moves chosen image to index 0 (making it primary)
     const list = [url, ...form.imgs.filter((u: string) => u !== url)];
-    setForm((prev: any) => ({ ...prev, imgs: list }));
+    setForm((prev) => ({ ...prev, imgs: list }));
   };
 
   const removeImage = (url: string) => {
-    setForm((prev: any) => ({ ...prev, imgs: prev.imgs.filter((u: string) => u !== url) }));
+    setForm((prev) => ({ ...prev, imgs: prev.imgs.filter((u) => u !== url) }));
   };
 
   const handleSave = async () => {
@@ -344,9 +479,9 @@ export default function AdminProducts() {
     if (!form.material?.trim()) return alert("Fabric Composition (Material) is required");
     if (!form.fit?.trim()) return alert("Fit is required");
     if (!form.careInstructions?.trim()) return alert("Care Instructions are required");
-    if (!form.price || form.price <= 0) return alert("Selling Price must be greater than 0");
+    if (!form.price || Number(form.price) <= 0) return alert("Selling Price must be greater than 0");
     if (!form.sku?.trim()) return alert("Parent SKU is required");
-    if (form.stock === undefined || form.stock < 0) return alert("Stock quantity is required and cannot be negative");
+    if (form.stock === undefined || Number(form.stock) < 0) return alert("Stock quantity is required and cannot be negative");
     if (!form.clrs?.trim()) return alert("At least one Color is required (e.g. Navy Blue)");
     if (!form.sizes?.trim()) return alert("At least one Size is required (e.g. S, M, L, XL)");
     if (!form.imgs || form.imgs.length === 0) return alert("At least one product image is required");
@@ -369,7 +504,7 @@ export default function AdminProducts() {
       
       let variantStock = Number(form.stock);
       if (editingProduct && editingProduct.variants) {
-        const existingVariant = editingProduct.variants.find((v: any) => 
+        const existingVariant = editingProduct.variants.find((v) =>
           v.size?.trim().toUpperCase() === s.trim().toUpperCase() && 
           v.colorName?.trim().toLowerCase() === c.trim().toLowerCase()
         );
@@ -397,7 +532,7 @@ export default function AdminProducts() {
     // Maintain display order of main imgs list
     form.imgs.forEach((url: string) => {
       let matchedHex: string | null = null;
-      Object.entries(form.imgsByColor || {}).forEach(([hex, urls]: [string, any]) => {
+      Object.entries(form.imgsByColor || {}).forEach(([hex, urls]) => {
         if (Array.isArray(urls) && urls.map(u => u.split('?')[0]).includes(url.split('?')[0])) {
           matchedHex = hex;
         }
@@ -433,7 +568,7 @@ export default function AdminProducts() {
       seoDescription,
       seoKeywords,
       weight: `${form.weightValue}${form.weightUnit}`,
-      embroideryEnabled: form.embroideryEnabled === true || (form.embroideryEnabled as any) === 'true',
+      embroideryEnabled: isEnabled(form.embroideryEnabled),
       embroideryConfig: JSON.stringify({
         previewImage: form.embroideryPreviewImage || '',
         colorPreviewImages: form.embroideryColorPreviewImages || {},
@@ -454,7 +589,7 @@ export default function AdminProducts() {
       body: JSON.stringify(body)
     });
     
-    let data: any = {};
+    let data: ProductSaveResponse = {};
     try {
       data = await res.json();
     } catch {
@@ -468,16 +603,16 @@ export default function AdminProducts() {
     } else {
       alert(data.message || data.error || `Save failed (HTTP ${res.status})`);
     }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      alert(err?.message || "Error saving product.");
+      alert(err instanceof Error ? err.message : "Error saving product.");
     } finally {
       setIsSaving(false);
     }
   };
 
   const exportProductFeed = () => {
-    const feed = products.flatMap(p => (p.variants || []).map((v: any) => ({
+    const feed = products.flatMap(p => (p.variants || []).map((v) => ({
       SKU: v.sku,
       Name: p.name,
       Price: p.price,
@@ -487,9 +622,9 @@ export default function AdminProducts() {
     downloadCSV(feed, `medvarn_inventory_${new Date().toISOString().slice(0, 10)}.csv`);
   };
 
-  const [barcodeProduct, setBarcodeProduct] = useState<any>(null);
+  const [barcodeProduct, setBarcodeProduct] = useState<AdminProduct | null>(null);
 
-  const handleDownloadBarcodeItem = async (variant: any, elementId: string) => {
+  const handleDownloadBarcodeItem = async (variant: ProductVariant, elementId: string) => {
     const el = document.getElementById(elementId);
     if (!el) return;
     const btn = el.querySelector('button');
@@ -508,7 +643,7 @@ export default function AdminProducts() {
     }
   };
 
-  const handleDownloadAllBarcodes = async (product: any) => {
+  const handleDownloadAllBarcodes = async (product: AdminProduct) => {
     const variants = product.variants || [];
     if (!variants.length) return;
     alert(`Downloading ${variants.length} barcode images. Please allow multiple file downloads in your browser.`);
@@ -520,13 +655,13 @@ export default function AdminProducts() {
     }
   };
 
-  const handlePrintBarcodes = (product: any) => {
+  const handlePrintBarcodes = (product: AdminProduct) => {
     const printWindow = window.open('', '_blank');
     if (!printWindow) return alert("Pop-up blocked. Please enable pop-ups to print.");
 
     const variants = product.variants || [];
     let barcodesHTML = '';
-    variants.forEach((v: any) => {
+    variants.forEach((v) => {
       const price = v.variantPrice || product.price;
       barcodesHTML += `
         <div class="label-card">
@@ -594,10 +729,10 @@ export default function AdminProducts() {
     printWindow.document.close();
   };
 
-  const openEditModal = (p: any) => { setEditingProduct(p); setActiveTab('basic'); setIsModalOpen(true); };
+  const openEditModal = (p: AdminProduct) => { setEditingProduct(p); setActiveTab('basic'); setIsModalOpen(true); };
   const openAddModal = () => { setEditingProduct(null); setActiveTab('basic'); setIsModalOpen(true); };
 
-  const filteredProducts = products.filter((p: any) => p.name.toLowerCase().includes(search.toLowerCase()));
+  const filteredProducts = products.filter((p) => p.name.toLowerCase().includes(search.toLowerCase()));
 
   return (
     <>
@@ -618,11 +753,11 @@ export default function AdminProducts() {
               <table className="admin-table">
                 <thead><tr><th>Product</th><th>Price</th><th>Gender</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead>
                 <tbody>
-                  {filteredProducts.map((p: any) => (
+                  {filteredProducts.map((p) => (
                     <tr key={p.id}>
                       <td><div className="td-flex"><div><strong>{p.name}</strong><br /><small>{p.brand} • {p.sku}</small></div></div></td>
                       <td>{fmt(p.price)}</td>
-                      <td>{p.gender}</td>
+                      <td>{p.gen}</td>
                       <td>{p.type}</td>
                       <td>{p.active ? <span className="badge b-grn">Active</span> : <span className="badge b-red">Inactive</span>}</td>
                       <td><div className="act-btns"><div className="act-btn edit" onClick={() => openEditModal(p)} title="Edit Product">✏️</div><div className="act-btn barcode" onClick={() => setBarcodeProduct(p)} title="Download/Print Barcodes" style={{ cursor: 'pointer', fontSize: '15px', marginLeft: '8px' }}>🏷️</div></div></td>
@@ -666,7 +801,7 @@ export default function AdminProducts() {
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => setActiveTab(t.id as any)}
+                    onClick={() => setActiveTab(t.id as ProductTab)}
                     style={{
                       padding: '9px 16px',
                       borderRadius: '8px',
@@ -717,10 +852,10 @@ export default function AdminProducts() {
                   <div className="fg"><label>Performance Description <span style={{ color: 'red' }}>*</span></label><textarea id="p-description" value={form.description} onChange={handleInputChange} rows={3} placeholder="Full technical description..." /></div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '20px' }}>
                     <div className="fg"><label>Featured Badge</label><select id="p-badge" value={form.badge} onChange={handleInputChange}><option value="None">No Badge</option><option value="Bestseller">Bestseller</option><option value="New Arrival">New Arrival</option><option value="Trending">Trending</option></select></div>
-                    <div className="fg"><label>Status</label><select id="p-active" value={String(form.active)} onChange={(e) => setForm((p: any) => ({ ...p, active: e.target.value === 'true' }))}><option value="true">Active</option><option value="false">Inactive</option></select></div>
+                    <div className="fg"><label>Status</label><select id="p-active" value={String(form.active)} onChange={(e) => setForm((p) => ({ ...p, active: e.target.value === 'true' }))}><option value="true">Active</option><option value="false">Inactive</option></select></div>
                     <div className="fg">
                       <label>COD Settings</label>
-                      <select id="p-codDisabled" value={String(form.codDisabled)} onChange={(e) => setForm((p: any) => ({ ...p, codDisabled: e.target.value === 'true' }))}>
+                      <select id="p-codDisabled" value={String(form.codDisabled)} onChange={(e) => setForm((p) => ({ ...p, codDisabled: e.target.value === 'true' }))}>
                         <option value="false">Enable COD</option>
                         <option value="true">Disable COD</option>
                       </select>
@@ -732,9 +867,9 @@ export default function AdminProducts() {
               {activeTab === 'pricing' && (
                 <div style={{ display: 'grid', gap: '20px' }}>
                   {(() => {
-                    const parentCategory = categoryTree.find((c: any) => String(c.id) === String(form.parentId));
+                    const parentCategory = categoryTree.find((c: ProductCategory) => String(c.id) === String(form.parentId));
                     const subCategories = parentCategory?.children || [];
-                    const childCategories = subCategories.find((c: any) => String(c.id) === String(form.subCategoryId))?.children || [];
+                    const childCategories = subCategories.find((c: ProductCategory) => String(c.id) === String(form.subCategoryId))?.children || [];
                     const showChildSelector = childCategories.length > 0;
 
                     return (
@@ -743,14 +878,14 @@ export default function AdminProducts() {
                           <label>Parent Category <span style={{ color: 'red' }}>*</span></label>
                           <select id="p-parentId" value={form.parentId} onChange={handleInputChange}>
                             <option value="">Select Parent</option>
-                            {categoryTree.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                            {categoryTree.map((c: ProductCategory) => <option key={c.id} value={c.id}>{c.name}</option>)}
                           </select>
                         </div>
                         <div className="fg">
                           <label>Sub Category <span style={{ color: 'red' }}>*</span></label>
                           <select id="p-subCategoryId" value={form.subCategoryId} onChange={handleInputChange}>
                             <option value="">Select Sub</option>
-                            {subCategories.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                            {subCategories.map((c: ProductCategory) => <option key={c.id} value={c.id}>{c.name}</option>)}
                           </select>
                         </div>
                         {showChildSelector && (
@@ -758,7 +893,7 @@ export default function AdminProducts() {
                             <label>Child Category</label>
                             <select id="p-childCategoryId" value={form.childCategoryId} onChange={handleInputChange}>
                               <option value="">Select Child</option>
-                              {childCategories.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                              {childCategories.map((c: ProductCategory) => <option key={c.id} value={c.id}>{c.name}</option>)}
                             </select>
                           </div>
                         )}
@@ -846,7 +981,7 @@ export default function AdminProducts() {
                           });
                           const d = await res.json(); 
                           if (d.success && d.data) {
-                            setForm((prev: any) => {
+                            setForm((prev) => {
                               if (prev.imgs.includes(d.data) || prev.imgs.length >= 30) return prev;
                               return { ...prev, imgs: [...prev.imgs, d.data] };
                             });
@@ -912,7 +1047,7 @@ export default function AdminProducts() {
                                 <div key={idx} onClick={() => {
                                   const currentList = form.imgsByColor?.[hex] || [];
                                   const newList = isMapped ? currentList.filter((u: string) => u !== url) : [...currentList, url];
-                                  setForm((prev: any) => ({
+                                  setForm((prev) => ({
                                     ...prev,
                                     imgsByColor: { ...prev.imgsByColor, [hex]: newList }
                                   }));
@@ -969,7 +1104,7 @@ export default function AdminProducts() {
                       <select
                         id="p-embroideryEnabled"
                         value={String(form.embroideryEnabled)}
-                        onChange={(e) => setForm((prev: any) => ({ ...prev, embroideryEnabled: e.target.value === 'true' }))}
+                        onChange={(e) => setForm((prev) => ({ ...prev, embroideryEnabled: e.target.value === 'true' }))}
                         style={{ width: '140px', fontWeight: 700, color: form.embroideryEnabled ? '#166534' : '#991b1b' }}
                       >
                         <option value="true">✅ Enabled</option>
@@ -977,7 +1112,7 @@ export default function AdminProducts() {
                       </select>
                     </div>
                     <small style={{ color: '#64748b', fontSize: '12px', display: 'block' }}>
-                      When enabled, the purple "Custom Embroidery" card & interactive modal will appear on the customer product detail page (PDP) for this scrub suit.
+                      When enabled, the purple &quot;Custom Embroidery&quot; card & interactive modal will appear on the customer product detail page (PDP) for this scrub suit.
                     </small>
                   </div>
 
@@ -1035,7 +1170,7 @@ export default function AdminProducts() {
                                 });
                                 const d = await res.json();
                                 if (d.success && d.data) {
-                                  setForm((prev: any) => ({ ...prev, embroideryPreviewImage: d.data }));
+                                  setForm((prev) => ({ ...prev, embroideryPreviewImage: d.data }));
                                   alert("Scrub close-up photo uploaded successfully!");
                                 } else {
                                   alert(`Upload failed: ${d.message || "Invalid file"}`);
@@ -1072,7 +1207,7 @@ export default function AdminProducts() {
                           </div>
                           <button
                             type="button"
-                            onClick={() => setForm((prev: any) => ({ ...prev, embroideryPreviewImage: '' }))}
+                            onClick={() => setForm((prev) => ({ ...prev, embroideryPreviewImage: '' }))}
                             style={{
                               padding: '6px 12px',
                               background: '#fef2f2',
@@ -1153,7 +1288,7 @@ export default function AdminProducts() {
                                           const d = await res.json();
                                           if (d.success && d.data) {
                                             const finalUrl = normalizeMediaUrl(d.data);
-                                            setForm((prev: any) => ({
+                                            setForm((prev) => ({
                                               ...prev,
                                               embroideryColorPreviewImages: {
                                                 ...(prev.embroideryColorPreviewImages || {}),
@@ -1164,8 +1299,8 @@ export default function AdminProducts() {
                                           } else {
                                             alert(`Upload failed: ${d.message || "Invalid file"}`);
                                           }
-                                        } catch (err: any) {
-                                          alert(`Upload failed: ${err?.message || "Connection error"}`);
+                                        } catch (err: unknown) {
+                                          alert(`Upload failed: ${err instanceof Error ? err.message : "Connection error"}`);
                                         }
                                         e.target.value = '';
                                       }}
@@ -1181,7 +1316,7 @@ export default function AdminProducts() {
                                     <button
                                       type="button"
                                       onClick={() => {
-                                        setForm((prev: any) => {
+                                        setForm((prev) => {
                                           const updated = { ...(prev.embroideryColorPreviewImages || {}) };
                                           delete updated[colorName];
                                           return { ...prev, embroideryColorPreviewImages: updated };
@@ -1227,7 +1362,7 @@ export default function AdminProducts() {
             </div>
             <div className="modal-body" style={{ maxHeight: '60vh', overflowY: 'auto', padding: '20px' }}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '20px' }}>
-                {(barcodeProduct.variants || []).map((v: any, index: number) => {
+                {(barcodeProduct.variants || []).map((v, index) => {
                   const cardId = `barcode-card-${v.id || index}`;
                   const price = v.variantPrice || barcodeProduct.price;
                   return (
@@ -1250,7 +1385,7 @@ export default function AdminProducts() {
                           <span style={{ color: '#0284c7', fontWeight: 800, whiteSpace: 'nowrap' }}>MRP: &#8377;{price}</span>
                         </div>
                         <div className="barcode-img-wrap" style={{ background: '#f8fafc', padding: '4px', borderRadius: '6px', width: '100%', display: 'flex', justifyContent: 'center', height: '80px', alignItems: 'center' }}>
-                          <BarcodeImage value={v.sku || v.barcode} />
+                          <BarcodeImage value={v.sku || v.barcode || ''} />
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', fontSize: '10px', color: '#64748b', fontWeight: 600 }}>
                           <span style={{ fontFamily: 'monospace' }}>SKU: {v.sku}</span>

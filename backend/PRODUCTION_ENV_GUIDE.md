@@ -1,100 +1,60 @@
-# ============================================================
-# MEDVASTR BACKEND — Environment Configuration Guide
-# PRODUCTION DEPLOYMENT CHECKLIST
-# ============================================================
+# Backend production environment
 
-## 1. DATABASE CONFIGURATION
-# RDS MySQL Instance
-DB_URL=jdbc:mysql://medvastr-rds-endpoint:3306/medvastr_db?useSSL=true&serverTimezone=Asia/Kolkata&characterEncoding=UTF-8&maxPoolSize=20&minPoolSize=5
-DB_USER=admin_user  # Use a strong, unique username
-DB_PASS=<STRONG_PASSWORD_HERE>  # Generate using: openssl rand -base64 32
+Configure these values in **Elastic Beanstalk → Configuration → Updates,
+monitoring, and logging → Environment properties**. Do not put real values in
+this file, source control, or a ZIP archive.
 
-## 2. JWT SECURITY
-# Generate a cryptographically secure JWT secret:
-# openssl rand -base64 64
-JWT_SECRET=<GENERATE_STRONG_SECRET>  # Min 64 characters, alphanumeric + special chars
-JWT_EXPIRATION_MS=86400000  # 24 hours in milliseconds
+## Required
 
-## 3. CORS CONFIGURATION
-# Lock down to your actual domain
-ALLOWED_ORIGINS=https://medvastr.com,https://www.medvastr.com,https://admin.medvastr.com
+| Variable | Purpose |
+| --- | --- |
+| `DB_URL` | JDBC URL for the production MySQL database |
+| `DB_USER` | Database user with access to the application database |
+| `DB_PASS` | Database password |
+| `JWT_SECRET` | Random secret of at least 64 characters |
+| `RAZORPAY_KEY_ID` | Razorpay key ID for the selected environment |
+| `RAZORPAY_KEY_SECRET` | Private Razorpay secret |
+| `ALLOWED_ORIGINS` | Comma-separated frontend origins |
+| `FRONTEND_URL` | Public frontend URL, used for links in email |
 
-## 4. FRONTEND URL
-# Used for password reset links in emails
-FRONTEND_URL=https://medvastr.com
+Generate a JWT secret with a password manager or a cryptographically secure
+random generator. Never reuse the example or development secret.
 
-## 5. AWS S3 CONFIGURATION
-# Create IAM user with S3FullAccess policy for Elastic Beanstalk role
-AWS_S3_BUCKET=medvastr-assets  # Use bucket versioning + encryption
-AWS_S3_REGION=ap-south-1
-AWS_ACCESS_KEY_ID=<IAM_USER_ACCESS_KEY>  # Use IAM role on EB instead
-AWS_SECRET_ACCESS_KEY=<IAM_USER_SECRET_KEY>
+## Email (if enabled)
 
-# For Elastic Beanstalk: Attach IAM role instead of using keys
-# Role: medvastr-eb-role with policy: arn:aws:iam::aws:policy/AmazonS3FullAccess
+| Variable | Purpose |
+| --- | --- |
+| `MAIL_HOST` | SMTP hostname |
+| `MAIL_PORT` | SMTP port (typically `587`) |
+| `MAIL_USERNAME` | SMTP account |
+| `MAIL_PASSWORD` | SMTP password |
+| `MAIL_STARTTLS_ENABLE` | Enable STARTTLS (typically `true`) |
+| `MAIL_SSL_ENABLE` | Enable implicit TLS (typically `false` on port 587) |
 
-## 6. EMAIL CONFIGURATION (Transactional)
-# Using Titan Mail SMTP (configured in backend)
-MAIL_USER=noreply@medvastr.com  # Separate from info@medvastr.com
-MAIL_PASS=<TITAN_EMAIL_PASSWORD>
-# Verify sender email in Titan control panel before going live
+## Optional integrations
 
-## 7. PAYMENT GATEWAY (Razorpay)
-RAZORPAY_KEY=rzp_live_<YOUR_LIVE_KEY>  # Switch from test to live
-RAZORPAY_SECRET=<YOUR_LIVE_SECRET>
+Set each integration's enable flag explicitly. Shipping, SMS, and messaging
+integrations require valid service credentials and account-specific settings.
 
-## 8. SHIPROCKET INTEGRATION
-SHIPROCKET_ENABLED=true
-SHIPROCKET_EMAIL=logistics@medvastr.com  # Separate Shiprocket account
-SHIPROCKET_PASSWORD=<SHIPROCKET_PASSWORD>
+- Shiprocket: `SHIPROCKET_ENABLED`, `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD`
+- Delhivery: `DELHIVERY_ENABLED`, `DELHIVERY_API_TOKEN`,
+  `DELHIVERY_CLIENT_NAME`, `DELHIVERY_PICKUP_LOCATION`,
+  `DELHIVERY_PICKUP_PINCODE`
+- WhatsApp: `WHATSAPP_ENABLED`, `WHATSAPP_API_URL`, `WHATSAPP_API_KEY`,
+  `WHATSAPP_ADMIN_NUMBERS`
+- MSG91: `MSG91_ENABLED`, `MSG91_AUTH_KEY` and the required flow/template IDs
+- Razorpay webhooks: `RAZORPAY_WEBHOOK_SECRET`
+- First-run admin bootstrap: `ADMIN_EMAIL`, `ADMIN_INITIAL_PASSWORD`
 
-## 9. LOGGING & MONITORING
-# Set appropriate log levels for production
-LOGGING_LEVEL=WARN  # Only log WARN and ERROR in production
-LOG_FORMAT=JSON  # For easier parsing by log aggregation services
+Use a unique initial admin password and change it after the first login. The
+application does not need an admin bootstrap password after the account exists.
 
-## 10. SPRING PROFILES
-SPRING_PROFILES_ACTIVE=prod
+## AWS and database
 
-## 11. DATABASE BACKUP
-# Enable automated RDS backups
-# Retention: 30 days minimum
-# Multi-AZ deployment: Recommended for high availability
-
-## 12. MONITORING & ALERTS
-# CloudWatch Alarms for:
-# - High CPU usage on Elastic Beanstalk
-# - RDS connection count
-# - S3 bucket size
-# - Email failure rate
-
-## 13. SECURITY HEADERS
-# Add in application-prod.properties:
-# security.headers.strict-transport-security=max-age=31536000; includeSubDomains
-# security.headers.x-content-type-options=nosniff
-# security.headers.x-frame-options=DENY
-# security.headers.content-security-policy=default-src 'self'
-
-## 14. PERFORMANCE TUNING
-# JPA Batch Size
-spring.jpa.properties.hibernate.jdbc.batch_size=20
-
-# Connection Pool
-spring.datasource.hikari.maximumPoolSize=20
-spring.datasource.hikari.minimumIdle=5
-spring.datasource.hikari.connectionTimeout=20000
-
-## 15. DEPLOYMENT CHECKLIST
-# ✓ All environment variables set in Elastic Beanstalk
-# ✓ RDS backup configured
-# ✓ S3 bucket with versioning & encryption enabled
-# ✓ CloudFront distribution for S3 (CDN)
-# ✓ WAF rules enabled
-# ✓ SSL certificate installed
-# ✓ Database migrations tested
-# ✓ Email verification working
-# ✓ Payment gateway test transaction successful
-# ✓ Shiprocket test order synced
-# ✓ Logs aggregated to CloudWatch
-# ✓ Health checks configured
-# ✓ Auto-scaling rules set
+- Attach an IAM instance profile with least-privilege access to the required S3
+  bucket. Prefer this to static AWS access keys.
+- Set `AWS_S3_BUCKET` and `AWS_S3_REGION` if using non-default values.
+- Restrict the database to the Elastic Beanstalk environment and configure
+  automated backups before production use.
+- Configure and verify the database, payment, email, and enabled integrations
+  before routing production traffic to a new deployment.

@@ -11,12 +11,31 @@ const VideoSection = dynamic(() => import("@/components/VideoSection"));
 const AboutHomeSection = dynamic(() => import("@/components/AboutHomeSection"));
 const BulkOrderBanner = dynamic(() => import("@/components/BulkOrderBanner"));
 import { COLS, B } from "@/lib/data";
+import type { Product } from "@/lib/data";
 import { useApp } from "@/context/AppContext";
 import { API_BASE } from "@/lib/api";
 
+type HomeProduct = Product & {
+  variantId: number | string;
+  displayColorHex?: string;
+  displayColorName?: string;
+  displayImage?: string;
+  allColors?: string[];
+};
+
+type HomeReview = {
+  id?: number | string;
+  rating?: number;
+  body?: string;
+  productName?: string;
+  userName?: string;
+};
+
+type HomeColor = { name: string; hexCode: string };
+
 export default function Home() {
   const { products, banners, colors, toast } = useApp();
-  const promoBanners = banners.filter((b: any) => b.isActive && (b.position === "PROMO" || b.position === "HOME_MIDDLE"));
+  const promoBanners = banners.filter((b) => b.isActive && (b.position === "PROMO" || b.position === "HOME_MIDDLE"));
   const TABS = [
     { id: "scrubs", label: "Uniforms & Scrubs", types: ["scrubs"] },
     { id: "tshirts", label: "T-Shirts", types: ["tshirts", "tshirt", "cotton-crew-tshirt"] },
@@ -27,7 +46,7 @@ export default function Home() {
   ];
 
   const [activeTab, setActiveTab] = useState("scrubs");
-  const [liveReviews, setLiveReviews] = useState<any[]>([]);
+  const [liveReviews, setLiveReviews] = useState<HomeReview[]>([]);
 
   useEffect(() => {
     fetch(`${API_BASE}/products/reviews/public?size=20`)
@@ -35,7 +54,7 @@ export default function Home() {
       .then(d => {
         if (d.success) {
           // Only show 4-5 star reviews on homepage
-          const highRating = (d.data?.content || []).filter((r: any) => r.rating >= 4);
+          const highRating = (d.data?.content || []).filter((r: HomeReview) => (r.rating || 0) >= 4);
           setLiveReviews(highRating.slice(0, 6));
         }
       })
@@ -44,7 +63,7 @@ export default function Home() {
 
   // Flatten products into color variants to display all colors as individual cards
   const flattenedProducts = React.useMemo(() => {
-    const list: any[] = [];
+    const list: HomeProduct[] = [];
     products.forEach((p) => {
       if (p.clrs && p.clrs.length > 0) {
         p.clrs.forEach((colorHex: string, idx: number) => {
@@ -100,6 +119,14 @@ export default function Home() {
   ).slice(0, 10);
   const solitaireFallback = solitaireList.length === 0 ? flattenedProducts.filter(p => p.type === "scrubs").slice(0, 10) : [];
   const finalSolitaire = solitaireList.length > 0 ? solitaireList : solitaireFallback;
+  const availableColors = colors.filter(
+    (color): color is Record<string, unknown> & HomeColor =>
+      typeof color.name === "string" && typeof color.hexCode === "string"
+  ).filter((color) =>
+    products.some((product) =>
+      product.clrNms?.some((productColor) => productColor.toLowerCase() === color.name.toLowerCase())
+    )
+  );
 
   return (
     <div className="page">
@@ -176,7 +203,7 @@ export default function Home() {
                 <img
                   src={c.img.startsWith("/") ? c.img : `https://d2tnzshqdaedbc.cloudfront.net/${c.img}`}
                   alt={c.nm}
-                  onError={(e) => { (e.target as any).src = "https://placehold.co/400x400/f1f5f9/64748b?text=" + c.nm }}
+                  onError={(e) => { e.currentTarget.src = "https://placehold.co/400x400/f1f5f9/64748b?text=" + c.nm }}
                 />
               </div>
               <div className="cat-l">{c.nm}</div>
@@ -190,10 +217,10 @@ export default function Home() {
         <div className="clr-in">
           <div className="clr-t">Shop By Colours</div>
           <div className="clr-s">
-            {colors.filter(c => products.some(p => p.clrNms?.some(pc => pc.toLowerCase() === (c.name || '').toLowerCase()))).length} shades across all categories
+            {availableColors.length} shades across all categories
           </div>
           <div className="clr-row" style={{ flexWrap: 'wrap', justifyContent: 'flex-start' }}>
-            {colors.filter(c => products.some(p => p.clrNms?.some(pc => pc.toLowerCase() === (c.name || '').toLowerCase()))).map((c, i) => (
+            {availableColors.map((c, i) => (
               <Link href={`/products?color=${encodeURIComponent(c.name)}`} className="clr-sw" key={i}>
                 <div className="sw-c" style={{ background: c.hexCode }} />
                 <div className="sw-l">{c.name}</div>
@@ -238,11 +265,11 @@ export default function Home() {
           </div>
           <div className="rev-g">
             {liveReviews.length > 0 ? (
-              liveReviews.map((r: any, i) => (
+              liveReviews.map((r, i) => (
                 <div className="rv-card" key={r.id || i}>
                   <div className="rv-bubble">
                     <div className="rv-stars">{"★".repeat(Math.min(r.rating || 5, 5))}</div>
-                    <div className="rv-txt">"{r.body}"</div>
+                    <div className="rv-txt">&quot;{r.body}&quot;</div>
                     {r.productName && (
                       <div className="rv-prd-tag">
                         📦 {r.productName}
@@ -264,11 +291,11 @@ export default function Home() {
                 { r: 5, txt: "Best scrubs I've worn in 8 years of practice. The fabric quality is truly exceptional.", nm: 'Dr. Priya S.', role: 'Cardiologist, Mumbai', av: 'P' },
                 { r: 5, txt: "Finally, scrubs that look professional and feel comfortable for 12-hour shifts!", nm: 'Dr. Rohan M.', role: 'Resident Surgeon, Delhi', av: 'R' },
                 { r: 5, txt: "Ordered for our entire department. The colour consistency and stitching is perfect.", nm: 'Sr. Fatima K.', role: 'Head Nurse, Hyderabad', av: 'F' },
-              ].map((r: any, i) => (
+              ].map((r, i) => (
                 <div className="rv-card" key={i}>
                   <div className="rv-bubble">
                     <div className="rv-stars">{"★".repeat(r.r)}</div>
-                    <div className="rv-txt">"{r.txt}"</div>
+                    <div className="rv-txt">&quot;{r.txt}&quot;</div>
                   </div>
                   <div className="rv-auth">
                     <div className="rv-av">{r.av}</div>
@@ -304,7 +331,7 @@ function ProductRowSlider({
   subtitle: string;
   linkHref: string;
   linkText: string;
-  products: any[];
+  products: HomeProduct[];
 }) {
   const rowRef = React.useRef<HTMLDivElement>(null);
 

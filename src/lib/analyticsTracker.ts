@@ -46,7 +46,7 @@ export function getSessionId(): string {
 
 export function trackAnalyticsEvent(
   eventType: string = "PAGE_VIEW",
-  eventData?: any,
+  eventData?: Record<string, unknown>,
   overridePageUrl?: string,
   overridePageTitle?: string
 ): void {

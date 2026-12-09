@@ -15,7 +15,6 @@ interface DynamicNavProps {
 
 export default function DynamicNav({
   items,
-  mobileOpen,
   onNavigate,
   mobileGroup,
   setMobileGroup,

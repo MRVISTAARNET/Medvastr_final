@@ -5,13 +5,23 @@ import Link from "next/link";
 import { API_BASE } from "@/lib/api";
 import GenericPage from "@/components/GenericPage";
 
+type BlogPost = {
+  id: number;
+  slug: string;
+  title: string;
+  excerpt: string;
+  categoryName?: string;
+  featuredImage?: string;
+  author?: string;
+};
+
 export default function BlogPage() {
-  const [posts, setPosts] = useState<any[]>([]);
+  const [posts, setPosts] = useState<BlogPost[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetch(`${API_BASE}/blog/posts?size=20`)
-      .then((r) => r.json())
+      .then((r) => r.json() as Promise<{ content?: BlogPost[] }>)
       .then((data) => setPosts(data.content || []))
       .catch(() => setPosts([]))
       .finally(() => setLoading(false));

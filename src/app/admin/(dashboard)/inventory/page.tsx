@@ -1,36 +1,74 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import AdminTopbar from '@/components/admin/AdminTopbar';
 import { API_BASE, authHeaders } from '@/lib/api';
 import { fmt } from '@/lib/data';
 
+interface InventoryVariant {
+  id: number;
+  sku?: string;
+  barcode?: string;
+  colorName?: string;
+  size?: string;
+  stockQuantity?: number;
+}
+
+interface InventoryProduct {
+  id: number;
+  name: string;
+  emoji: string;
+  type?: string;
+  price: number;
+  variants: InventoryVariant[];
+  stock: number;
+}
+
+interface InventoryProductResponse {
+  id: number;
+  name: string;
+  emoji?: string;
+  type?: string;
+  price: number;
+  variants?: InventoryVariant[];
+}
+
+interface InventoryLog {
+  id: number;
+  actionType: string;
+  createdAt: string;
+  changeQuantity: number;
+  previousStock: number;
+  newStock: number;
+  notes?: string;
+}
+
 export default function AdminInventory() {
-  const [products, setProducts] = useState<any[]>([]);
+  const [products, setProducts] = useState<InventoryProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<any>(null);
+  const [editingProduct, setEditingProduct] = useState<InventoryProduct | null>(null);
   const [variantStocks, setVariantStocks] = useState<Record<number, number>>({});
   const [saving, setSaving] = useState(false);
 
   // Stock logs state
-  const [selectedVariantForLogs, setSelectedVariantForLogs] = useState<any>(null);
-  const [logsList, setLogsList] = useState<any[]>([]);
+  const [selectedVariantForLogs, setSelectedVariantForLogs] = useState<InventoryVariant | null>(null);
+  const [logsList, setLogsList] = useState<InventoryLog[]>([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
 
-  const fetchProducts = async () => {
+  const fetchProducts = useCallback(async () => {
     try {
       const res = await fetch(`${API_BASE}/products?size=200`);
       const data = await res.json();
       if (data.success) {
-        const mapped = data.data.content.map((p: any) => ({
+        const mapped: InventoryProduct[] = data.data.content.map((p: InventoryProductResponse) => ({
           id: p.id,
           name: p.name,
           emoji: p.emoji || '📦',
           type: p.type,
           price: p.price,
           variants: p.variants || [],
-          stock: (p.variants || []).reduce((s: number, v: any) => s + (v.stockQuantity || 0), 0),
+          stock: (p.variants || []).reduce((s, v) => s + (v.stockQuantity || 0), 0),
         }));
         setProducts(mapped);
       }
@@ -39,9 +77,9 @@ export default function AdminInventory() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const loadVariantLogs = async (v: any) => {
+  const loadVariantLogs = async (v: InventoryVariant) => {
     setSelectedVariantForLogs(v);
     setLoadingLogs(true);
     const token = localStorage.getItem("token");
@@ -61,10 +99,10 @@ export default function AdminInventory() {
   };
 
   useEffect(() => {
-    fetchProducts();
-  }, []);
+    void Promise.resolve().then(fetchProducts);
+  }, [fetchProducts]);
 
-  const openVariantEditor = (product: any) => {
+  const openVariantEditor = (product: InventoryProduct) => {
     const stocks: Record<number, number> = {};
     for (const v of product.variants || []) {
       stocks[v.id] = v.stockQuantity || 0;
@@ -176,7 +214,7 @@ export default function AdminInventory() {
               <button className="modal-x" onClick={() => setIsModalOpen(false)}>✕</button>
             </div>
             <div className="modal-body" style={{ maxHeight: 420, overflowY: 'auto' }}>
-              {(editingProduct.variants || []).map((v: any) => (
+              {(editingProduct.variants || []).map((v) => (
                 <div key={v.id} className="fg-row" style={{ alignItems: 'center', marginBottom: 12 }}>
                   <div className="fg" style={{ flex: 2 }}>
                     <label>{v.colorName || 'Color'} / {v.size || 'Size'}</label>
@@ -225,7 +263,7 @@ export default function AdminInventory() {
                 <div style={{ padding: 20, textAlign: 'center', color: '#64748b' }}>No transaction history for this variant.</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {logsList.map((log: any) => (
+                  {logsList.map((log) => (
                     <div key={log.id} style={{ padding: '12px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '13px' }}>
                       <div style={{ display: 'flex', justifyItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
                         <strong style={{

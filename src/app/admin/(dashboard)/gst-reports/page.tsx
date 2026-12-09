@@ -96,16 +96,16 @@ export default function AdminGstReports() {
         setSummary(null);
         setError(res.message || 'Could not load GST report');
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       setRows([]);
       setSummary(null);
-      setError(e?.message || 'Could not load GST report');
+      setError(e instanceof Error ? e.message : 'Could not load GST report');
     }
     setLoading(false);
   }, [from, to]);
 
   useEffect(() => {
-    load();
+    void Promise.resolve().then(load);
   }, [load]);
 
   const applyPreset = (key: 'last' | 'this' | 'fy') => {

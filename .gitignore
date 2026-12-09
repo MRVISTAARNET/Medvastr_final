@@ -40,7 +40,7 @@ deploy_ready/
 
 # env files
 .env*
-! .env.example
+!.env.example
 
 # misc
 *.pem

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import AdminTopbar from '@/components/admin/AdminTopbar';
 import { fmtDate } from '@/lib/data';
 import { API_BASE, authHeaders } from '@/lib/api';
@@ -10,24 +10,46 @@ const getStars = (r: number) => {
   return '★'.repeat(full) + '☆'.repeat(5 - full);
 };
 
+type ReviewFilter = 'ALL' | 'PENDING' | 'APPROVED';
+
+interface ProductReview {
+  id: number;
+  productName?: string;
+  reviewerName?: string;
+  userName?: string;
+  customer?: string;
+  rating: number;
+  title?: string;
+  body?: string;
+  text?: string;
+  createdAt?: string;
+  date?: string;
+  approved: boolean;
+}
+
+interface ReviewProduct {
+  id: number;
+  name: string;
+}
+
 export default function AdminReviews() {
-  const [reviews, setReviews] = useState<any[]>([]);
-  const [products, setProducts] = useState<any[]>([]);
+  const [reviews, setReviews] = useState<ProductReview[]>([]);
+  const [products, setProducts] = useState<ReviewProduct[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<'ALL' | 'PENDING' | 'APPROVED'>('ALL');
+  const [filter, setFilter] = useState<ReviewFilter>('ALL');
   const [form, setForm] = useState({ productId: '', reviewerName: '', rating: '5', title: '', body: '' });
   const [saving, setSaving] = useState(false);
 
-  const fetchProducts = async () => {
+  const fetchProducts = useCallback(async () => {
     try {
       const res = await fetch(`${API_BASE}/products?size=200`);
       const data = await res.json();
       if (data.success) setProducts(data.data.content);
     } catch (e) { }
-  };
+  }, []);
 
-  const fetchAllReviews = async () => {
+  const fetchAllReviews = useCallback(async () => {
     try {
       const token = localStorage.getItem('token');
       const res = await fetch(`${API_BASE}/products/reviews/all?size=200`, {
@@ -39,12 +61,14 @@ export default function AdminReviews() {
       }
     } catch (e) { }
     setLoading(false);
-  };
+  }, []);
 
   useEffect(() => {
-    fetchProducts();
-    fetchAllReviews();
-  }, []);
+    void Promise.all([
+      Promise.resolve().then(fetchProducts),
+      Promise.resolve().then(fetchAllReviews),
+    ]);
+  }, [fetchProducts, fetchAllReviews]);
 
   const handleApprove = async (reviewId: number) => {
     try {
@@ -124,7 +148,7 @@ export default function AdminReviews() {
                 <select
                   className="tbl-select"
                   value={filter}
-                  onChange={e => setFilter(e.target.value as any)}
+                  onChange={e => setFilter(e.target.value as ReviewFilter)}
                 >
                   <option value="ALL">All Reviews</option>
                   <option value="PENDING">Pending ({pendingCount})</option>
@@ -180,7 +204,7 @@ export default function AdminReviews() {
                             {r.title && <strong>{r.title}: </strong>}
                             {r.body || r.text}
                           </td>
-                          <td>{fmtDate(r.createdAt || r.date)}</td>
+                          <td>{fmtDate(r.createdAt || r.date || '')}</td>
                           <td>
                             {r.approved ? (
                               <span className="badge b-grn">✓ Approved</span>

@@ -10,9 +10,51 @@ import { trackInitiateCheckout, trackPurchase } from "@/lib/metaPixel";
 import { trackAnalyticsEvent } from "@/lib/analyticsTracker";
 import { isScrubSuitItem } from "@/lib/categoryUtils";
 
+type CheckoutOrder = {
+  orderNumber: string;
+  totalAmount: number;
+  razorpayOrderId?: string;
+};
+
+type SavedAddress = {
+  id: number;
+  fullName: string;
+  phone: string;
+  addressLine1: string;
+  addressLine2?: string;
+  city: string;
+  state: string;
+  pincode: string;
+  type: string;
+};
+
+type RazorpayResponse = {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+};
+
+type RazorpayOptions = {
+  key: string;
+  amount: number;
+  currency: string;
+  name: string;
+  description: string;
+  order_id: string;
+  handler: (response: RazorpayResponse) => void;
+  prefill: { name: string; email?: string; contact: string };
+  theme: { color: string };
+  modal: { ondismiss: () => void };
+};
+
+type RazorpayInstance = {
+  on: (event: "payment.failed", callback: () => void) => void;
+  open: () => void;
+};
+
 declare global {
   interface Window {
-    Razorpay: any;
+    Razorpay: new (options: RazorpayOptions) => RazorpayInstance;
   }
 }
 
@@ -34,7 +76,7 @@ export default function CheckoutPage() {
       const params = new URLSearchParams(window.location.search);
       const paramOrder = params.get("order") || params.get("id");
       if (paramOrder) {
-        setOrderNum(paramOrder);
+        queueMicrotask(() => setOrderNum(paramOrder));
       }
     }
   }, []);
@@ -43,7 +85,7 @@ export default function CheckoutPage() {
   const [shippingError, setShippingError] = useState("");
   const [shippingSuccess, setShippingSuccess] = useState("");
   const razorpayLoaded = useRef(false);
-  const pendingOrderRef = useRef<any>(null);
+  const pendingOrderRef = useRef<CheckoutOrder | null>(null);
 
   const [form, setForm] = useState({
     firstName: "",
@@ -61,24 +103,24 @@ export default function CheckoutPage() {
   const [promoDiscount, setPromoDiscount] = useState(0);
   const [promoMsg, setPromoMsg] = useState("");
 
-  const [savedAddresses, setSavedAddresses] = useState<any[]>([]);
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
 
   useEffect(() => {
     if (user) {
-      setForm((prev) => ({
+      queueMicrotask(() => setForm((prev) => ({
         ...prev,
         firstName: user.firstName || prev.firstName,
         lastName: user.lastName || prev.lastName,
         phone: user.phone || prev.phone,
         email: user.email || prev.email,
-      }));
+      })));
       
       // Fetch saved addresses
       const fetchAddrs = async () => {
         const token = getToken();
         if (!token) return;
         try {
-          const res = await apiJson<any[]>("/users/me/addresses", { headers: { Authorization: `Bearer ${token}` } });
+          const res = await apiJson<SavedAddress[]>("/users/me/addresses", { headers: { Authorization: `Bearer ${token}` } });
           if (res.success && Array.isArray(res.data)) {
             setSavedAddresses(res.data);
           }
@@ -123,14 +165,18 @@ export default function CheckoutPage() {
   // Shiprocket Serviceability Call
   useEffect(() => {
     if (form.pincode.length !== 6) {
-      setShippingError("");
-      setShippingSuccess("");
+      queueMicrotask(() => {
+        setShippingError("");
+        setShippingSuccess("");
+      });
       return;
     }
     if (form.pincode.length === 6 && cart.length > 0) {
-      setShippingLoading(true);
-      setShippingError("");
-      setShippingSuccess("");
+      queueMicrotask(() => {
+        setShippingLoading(true);
+        setShippingError("");
+        setShippingSuccess("");
+      });
       const totalWeight = cart.reduce((s, i) => {
         let w = 0.5;
         if (i.wt) {
@@ -168,7 +214,7 @@ export default function CheckoutPage() {
       fetch(`${API_BASE}/orders/shipping-fee?subtotal=${sub}`)
         .then(r => r.json())
         .then(data => {
-          if (data.success) {
+          if (data.success && data.data) {
             setShippingCost(Number(data.data));
             setShippingSuccess(Number(data.data) === 0 ? "✓ Free Promotional Shipping Applied!" : "✓ Delivery Available. Estimated in 5-7 days.");
           } else {
@@ -217,7 +263,7 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     if (hasCodDisabled && form.paymentMethod === "COD") {
-      setForm(f => ({ ...f, paymentMethod: "ONLINE" }));
+      queueMicrotask(() => setForm(f => ({ ...f, paymentMethod: "ONLINE" })));
     }
   }, [hasCodDisabled, form.paymentMethod]);
 
@@ -226,9 +272,9 @@ export default function CheckoutPage() {
   };
 
   const verifyPayment = useCallback(
-    async (orderData: any, response: any) => {
+    async (orderData: CheckoutOrder, response: RazorpayResponse) => {
       try {
-        const data = await apiJson<any>("/orders/verify-payment", {
+        const data = await apiJson<{ paymentStatus?: string }>("/orders/verify-payment", {
           method: "POST",
           body: JSON.stringify({
             orderNumber: orderData.orderNumber,
@@ -261,7 +307,7 @@ export default function CheckoutPage() {
   );
 
   const handleOnlinePayment = useCallback(
-    (orderData: any) => {
+    (orderData: CheckoutOrder) => {
       if (!orderData?.razorpayOrderId) {
         toast("Payment could not be started. Try again or use COD.", "bad");
         setSubmitting(false);
@@ -288,7 +334,7 @@ export default function CheckoutPage() {
         name: "Medvarn",
         description: "Medical Wear Purchase",
         order_id: orderData.razorpayOrderId,
-        handler: (response: any) => verifyPayment(orderData, response),
+        handler: (response: RazorpayResponse) => verifyPayment(orderData, response),
         prefill: {
           name: `${form.firstName} ${form.lastName}`.trim(),
           email: user?.email,
@@ -381,11 +427,11 @@ export default function CheckoutPage() {
       }),
     };
     try {
-      const data = await apiJson<any>("/orders", {
+      const data = await apiJson<CheckoutOrder>("/orders", {
         method: "POST",
         body: JSON.stringify(orderRequest),
       });
-      if (data.success) {
+      if (data.success && data.data) {
         if (form.paymentMethod === "ONLINE") {
           handleOnlinePayment(data.data);
         } else {

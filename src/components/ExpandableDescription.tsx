@@ -14,10 +14,10 @@ export default function ExpandableDescription({ text, className, style }: Expand
   const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
     const handleResize = () => {
       setIsMobile(window.innerWidth <= 768);
     };
+    queueMicrotask(() => setMounted(true));
     handleResize();
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);

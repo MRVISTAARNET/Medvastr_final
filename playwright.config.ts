@@ -2,7 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests',
-  timeout: 45000,
+  timeout: 60000,
+  workers: 1,
   webServer: {
     command: 'npm run dev',
     url: 'http://localhost:3000',

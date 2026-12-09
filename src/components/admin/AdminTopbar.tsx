@@ -22,7 +22,7 @@ const AdminTopbar = ({ title, sub, action }: Props) => {
         const res = await fetch(`${API_BASE}/health`);
         const data = await res.json();
         if (data.success) setHealth('UP');
-      } catch (e) {
+      } catch {
         setHealth('DOWN');
       }
     };

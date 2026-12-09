@@ -1,12 +1,67 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useCallback, useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { B, fmt } from "@/lib/data";
 import { apiJson, API_BASE, normalizeMediaUrl } from "@/lib/api";
 import GenericPage from "@/components/GenericPage";
 import { useApp } from "@/context/AppContext";
+
+type OrderTimelineEntry = {
+  label: string;
+  completed: boolean;
+  timestamp?: string;
+};
+
+type OrderTracking = {
+  orderNumber: string;
+  estimatedDeliveryDate?: string;
+  trackingNumber?: string;
+  courierName?: string;
+  shiprocketSyncStatus?: string;
+  timeline: OrderTimelineEntry[];
+};
+
+type TrackedOrderItem = {
+  imageUrl?: string;
+  productName: string;
+  size?: string;
+  colorName?: string;
+  quantity: number;
+  totalPrice: number;
+};
+
+type TrackedOrder = {
+  orderNumber: string;
+  trackingNumber?: string;
+  status?: string;
+  createdAt: string;
+  shippingName?: string;
+  shippingAddress?: string;
+  shippingCity?: string;
+  shippingState?: string;
+  shippingPincode?: string;
+  shippingPhone?: string;
+  paymentMethod?: string;
+  paymentStatus?: string;
+  shiprocketSyncStatus?: string;
+  subtotal: number;
+  discountAmount: number;
+  shippingAmount: number;
+  totalAmount: number;
+  items: TrackedOrderItem[];
+};
+
+type ShippingActivity = {
+  activity: string;
+  location?: string;
+  date?: string;
+};
+
+type ShippingTrackingResponse = {
+  tracking_data?: { shipment_track_activities?: ShippingActivity[] };
+};
 
 function extractQueryParam(params: ReturnType<typeof useSearchParams>) {
   if (!params) return "";
@@ -36,21 +91,13 @@ function TrackContent() {
   const searchParams = useSearchParams();
   const initialNum = extractQueryParam(searchParams);
   const [orderNum, setOrderNum] = useState(initialNum);
-  const [tracking, setTracking] = useState<any>(null);
-  const [orderData, setOrderData] = useState<any>(null);
+  const [tracking, setTracking] = useState<OrderTracking | null>(null);
+  const [orderData, setOrderData] = useState<TrackedOrder | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const q = extractQueryParam(searchParams);
-    if (q) {
-      setOrderNum(q);
-      trackOrder(q);
-    }
-  }, [searchParams]);
-
-  const trackOrder = async (num?: string) => {
-    const n = (num || orderNum).trim();
+  const trackOrder = useCallback(async (num: string) => {
+    const n = num.trim();
     if (!n) return;
     setLoading(true);
     setError("");
@@ -58,20 +105,19 @@ function TrackContent() {
     setOrderData(null);
     try {
       // Fetch timeline
-      const trackJson = await apiJson<any>(`/orders/track/${encodeURIComponent(n)}`);
+      const trackJson = await apiJson<OrderTracking>(`/orders/track/${encodeURIComponent(n)}`);
       
       // Fetch full order details
-      const orderJson = await apiJson<any>(`/orders/${encodeURIComponent(n)}`);
+      const orderJson = await apiJson<TrackedOrder>(`/orders/${encodeURIComponent(n)}`);
 
       if (trackJson.success && trackJson.data) {
-        let finalTracking = trackJson.data;
+        const finalTracking = trackJson.data;
         if (orderJson.success && orderJson.data && orderJson.data.trackingNumber) {
           try {
-             const srResponse = await apiJson<any>(`/shipping/track/${orderJson.data.trackingNumber}`);
-             const srJson = srResponse as any;
-             if (srJson.tracking_data?.shipment_track_activities?.length > 0) {
-                const activities = srJson.tracking_data.shipment_track_activities;
-                const realScans = activities.map((act: any) => ({
+             const srResponse = await apiJson<ShippingTrackingResponse>(`/shipping/track/${orderJson.data.trackingNumber}`);
+             const activities = srResponse.data?.tracking_data?.shipment_track_activities || [];
+             if (activities.length > 0) {
+                const realScans = activities.map((act) => ({
                    label: act.activity + (act.location ? ` - ${act.location}` : ''),
                    completed: true,
                    timestamp: act.date
@@ -93,8 +139,9 @@ function TrackContent() {
         setOrderData(orderJson.data);
       }
 
-    } catch (err: any) {
-      if (err.status === 401 || err.message?.toLowerCase().includes("unauthorized") || err.message?.toLowerCase().includes("login") || err.message?.toLowerCase().includes("access")) {
+    } catch (err: unknown) {
+      const apiError = err instanceof Error ? err as Error & { status?: number } : null;
+      if (apiError?.status === 401 || apiError?.message?.toLowerCase().includes("unauthorized") || apiError?.message?.toLowerCase().includes("login") || apiError?.message?.toLowerCase().includes("access")) {
         setIsAuthOpen(true);
         setError("Please log in to track your order.");
       } else {
@@ -103,7 +150,15 @@ function TrackContent() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [setIsAuthOpen]);
+
+  useEffect(() => {
+    const q = extractQueryParam(searchParams);
+    if (q) {
+      queueMicrotask(() => setOrderNum(q));
+      queueMicrotask(() => { void trackOrder(q); });
+    }
+  }, [searchParams, trackOrder]);
 
   const getEstimatedDelivery = () => {
     if (tracking?.estimatedDeliveryDate) {
@@ -138,10 +193,10 @@ function TrackContent() {
                 style={{ flex: 1, padding: "14px 20px", border: "none", background: "transparent", outline: "none", fontSize: "16px", fontWeight: "600", color: "#1e293b" }}
                 value={orderNum}
                 onChange={(e) => setOrderNum(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && trackOrder()}
+                onKeyDown={(e) => e.key === "Enter" && trackOrder(orderNum)}
               />
               <button 
-                onClick={() => trackOrder()} 
+                onClick={() => trackOrder(orderNum)}
                 disabled={loading}
                 style={{ background: "#0f172a", color: "white", padding: "0 30px", border: "none", borderRadius: "8px", fontWeight: "700", cursor: loading ? "not-allowed" : "pointer" }}
               >
@@ -186,8 +241,8 @@ function TrackContent() {
               }}>
                 <div style={{ fontSize: "13px", fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>Current Status</div>
                 {(() => {
-                  const s = orderData.status;
-                  const labelMap: any = {
+                  const s = orderData.status || "";
+                  const labelMap: Record<string, string> = {
                     PENDING: "Order Placed",
                     CONFIRMED: "Ready to Ship",
                     PROCESSING: "Pickup & Manifest",
@@ -199,7 +254,7 @@ function TrackContent() {
                     RETURNED: "Returned / RTO",
                     RETURN_REQUESTED: "Return Requested",
                   };
-                  const colorMap: any = {
+                  const colorMap: Record<string, { color: string; bg: string }> = {
                     DELIVERED: { color: "#166534", bg: "#dcfce7" },
                     CANCELLED: { color: "#991b1b", bg: "#fee2e2" },
                     RETURNED: { color: "#92400e", bg: "#fef3c7" },
@@ -351,7 +406,7 @@ function TrackContent() {
               <div>
                 <h3 style={{ fontSize: "16px", fontWeight: "700", color: "#0f172a", marginBottom: "16px" }}>Items in this Order</h3>
                 <div style={{ border: "1px solid #e2e8f0", borderRadius: "12px", overflow: "hidden" }}>
-                  {orderData.items.map((item: any, i: number) => (
+                  {orderData.items.map((item, i) => (
                     <div key={i} style={{ display: "flex", gap: "16px", padding: "16px", borderBottom: i !== orderData.items.length - 1 ? "1px solid #e2e8f0" : "none", background: "#f8fafc" }}>
                       <div style={{ width: "80px", height: "80px", borderRadius: "8px", background: "white", border: "1px solid #e2e8f0", overflow: "hidden" }}>
                         <img src={normalizeMediaUrl(item.imageUrl) || "https://via.placeholder.com/80"} alt={item.productName} style={{ width: "100%", height: "100%", objectFit: "cover" }} />

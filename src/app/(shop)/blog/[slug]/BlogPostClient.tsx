@@ -6,6 +6,23 @@ import { useParams } from "next/navigation";
 import { API_BASE } from "@/lib/api";
 import GenericPage from "@/components/GenericPage";
 
+export type BlogPost = {
+  id: number;
+  slug: string;
+  title: string;
+  excerpt?: string;
+  content: string;
+  categoryName?: string;
+  authorName?: string;
+  author?: string;
+  publishedAt?: string;
+  featuredImage?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+};
+
+export type RelatedBlogPost = Pick<BlogPost, "id" | "slug" | "title">;
+
 // Simple Markdown → HTML converter (no package needed)
 function renderMarkdown(md: string): string {
   if (!md) return "";
@@ -49,21 +66,21 @@ export default function BlogPostClient({
   initialPost,
   initialRelated = [],
 }: {
-  initialPost?: any;
-  initialRelated?: any[];
+  initialPost?: BlogPost | null;
+  initialRelated?: RelatedBlogPost[];
 }) {
   const { slug } = useParams<{ slug: string }>();
-  const [post, setPost] = useState<any>(initialPost || null);
-  const [related, setRelated] = useState<any[]>(initialRelated);
+  const [post, setPost] = useState<BlogPost | null>(initialPost || null);
+  const [related, setRelated] = useState<RelatedBlogPost[]>(initialRelated);
 
   useEffect(() => {
     if (initialPost || !slug) return;
     fetch(`${API_BASE}/blog/posts/${slug}`)
-      .then((r) => r.json())
+      .then((r) => r.json() as Promise<BlogPost>)
       .then(setPost)
       .catch(() => setPost(null));
     fetch(`${API_BASE}/blog/posts/${slug}/related`)
-      .then((r) => r.json())
+      .then((r) => r.json() as Promise<RelatedBlogPost[]>)
       .then(setRelated)
       .catch(() => setRelated([]));
   }, [slug, initialPost]);
@@ -147,4 +164,3 @@ export default function BlogPostClient({
     </GenericPage>
   );
 }
-

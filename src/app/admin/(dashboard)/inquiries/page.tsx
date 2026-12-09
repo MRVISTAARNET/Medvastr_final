@@ -1,18 +1,24 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import AdminTopbar from "@/components/admin/AdminTopbar";
 import { API_BASE, authHeaders } from "@/lib/api";
 
+interface Inquiry {
+    id: number;
+    type: string;
+    name: string;
+    email: string;
+    phone: string;
+    message: string;
+    createdAt: string;
+}
+
 export default function AdminInquiries() {
-    const [inquiries, setInquiries] = useState<any[]>([]);
+    const [inquiries, setInquiries] = useState<Inquiry[]>([]);
     const [loading, setLoading] = useState(true);
 
-    useEffect(() => {
-        fetchInquiries();
-    }, []);
-
-    const fetchInquiries = async () => {
+    const fetchInquiries = useCallback(async () => {
         try {
             const res = await fetch(`${API_BASE}/inquiries`, {
                 headers: await authHeaders(),
@@ -23,7 +29,11 @@ export default function AdminInquiries() {
             }
         } catch (e) { }
         setLoading(false);
-    };
+    }, []);
+
+    useEffect(() => {
+        void Promise.resolve().then(fetchInquiries);
+    }, [fetchInquiries]);
 
     const getStatusColor = (s: string) => (s === "NEW" ? "var(--teal)" : "#999");
 

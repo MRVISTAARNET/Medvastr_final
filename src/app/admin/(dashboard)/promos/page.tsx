@@ -1,12 +1,35 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import AdminTopbar from "@/components/admin/AdminTopbar";
 import { API_BASE, authHeaders } from "@/lib/api";
 import { fmt, fmtNum, fmtDate } from "@/lib/data";
 
+interface Promo {
+  id: number;
+  code: string;
+  description?: string;
+  discountType: string;
+  discountValue: number;
+  minimumOrderAmount: number;
+  maximumDiscountAmount?: number;
+  usageLimit?: number;
+  usedCount?: number;
+  expiresAt?: string;
+  active: boolean;
+}
+
+interface PromoStatCardProps {
+  ico: string;
+  label: string;
+  val: React.ReactNode;
+  sub: string;
+  dir: 'up' | 'dn' | 'neu';
+  bg: string;
+}
+
 export default function AdminPromos() {
-  const [promos, setPromos] = useState<any[]>([]);
+  const [promos, setPromos] = useState<Promo[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState({
@@ -15,13 +38,13 @@ export default function AdminPromos() {
     expiresAt: "", active: true,
   });
 
-  const load = async () => {
+  const load = useCallback(async () => {
     const token = localStorage.getItem("token");
     const res = await fetch(`${API_BASE}/admin/promos`, { headers: authHeaders(token) });
     setPromos(await res.json());
-  };
+  }, []);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
   const openCreate = () => {
     setEditingId(null);
@@ -29,7 +52,7 @@ export default function AdminPromos() {
     setIsModalOpen(true);
   };
 
-  const openEdit = (p: any) => {
+  const openEdit = (p: Promo) => {
     setEditingId(p.id);
     setForm({
       code: p.code, description: p.description || "", discountType: p.discountType,
@@ -137,7 +160,7 @@ export default function AdminPromos() {
   );
 }
 
-function StatCard({ ico, label, val, sub, dir, bg }: any) {
+function StatCard({ ico, label, val, sub, dir, bg }: PromoStatCardProps) {
   return (
     <div className="stat-card">
       <div className="stat-top">

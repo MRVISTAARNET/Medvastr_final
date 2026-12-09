@@ -95,7 +95,7 @@ export default function SizeGuidePage() {
             boxShadow: activeTab === 'mens' ? '0 4px 14px rgba(11, 37, 69, 0.3)' : 'none'
           }}
         >
-          👨‍⚕️ Men's Size Chart
+          👨‍⚕️ Men&apos;s Size Chart
         </button>
       </div>
 
@@ -170,7 +170,7 @@ export default function SizeGuidePage() {
         <div style={{ background: '#ffffff', borderRadius: '20px', overflow: 'hidden', border: '2px solid #0b2545', boxShadow: '0 8px 24px rgba(11, 37, 69, 0.12)' }}>
           {/* Header Banner */}
           <div style={{ background: '#0b2545', color: '#ffffff', textTransform: 'uppercase', padding: '18px 24px', textAlign: 'center', fontSize: '19px', fontWeight: 900, letterSpacing: '1px' }}>
-            MEN'S APPAREL SIZE CHART
+            MEN&apos;S APPAREL SIZE CHART
           </div>
 
           <div style={{ padding: '28px' }}>

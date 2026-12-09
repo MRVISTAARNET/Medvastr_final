@@ -1,9 +1,9 @@
 $ErrorActionPreference = "Stop"
-$ROOT    = "C:\Users\Admin\Desktop\Final_Medvastr"
+$ROOT    = $PSScriptRoot
 $BACKEND = "$ROOT\backend"
 $TARGET  = "$BACKEND\target"
-$DEPLOY_DIR = "$ROOT\deploy_ready"
 $TS      = Get-Date -Format "yyyyMMdd-HHmm"
+$DEPLOY_DIR = Join-Path $env:TEMP "medvastr-eb-deploy-$TS"
 $ZIP_NAME = "medvastr-deploy-$TS.zip"
 $ZIP_PATH = "$ROOT\$ZIP_NAME"
 
@@ -52,7 +52,9 @@ Write-Host "      OK - Main-Class verified in MANIFEST.MF" -ForegroundColor Gree
 # ── 3. Assemble deploy directory ──────────────────────────────
 Write-Host ""
 Write-Host "[2/4] Assembling deployment package..." -ForegroundColor Yellow
-if (Test-Path $DEPLOY_DIR) { Remove-Item $DEPLOY_DIR -Recurse -Force }
+if (Test-Path $DEPLOY_DIR) {
+    throw "Refusing to overwrite existing temporary directory: $DEPLOY_DIR"
+}
 New-Item -ItemType Directory $DEPLOY_DIR | Out-Null
 New-Item -ItemType Directory "$DEPLOY_DIR\.ebextensions" | Out-Null
 New-Item -ItemType Directory "$DEPLOY_DIR\.platform\nginx\conf.d" | Out-Null
@@ -61,7 +63,7 @@ New-Item -ItemType Directory "$DEPLOY_DIR\.platform\nginx\conf.d" | Out-Null
 Copy-Item $FAT_JAR.FullName "$DEPLOY_DIR\application.jar"
 
 # Procfile - explicit prod profile launch
-$procContent = "web: java -Dserver.port=8080 -Dspring.profiles.active=prod -jar application.jar"
+$procContent = "web: java -Dspring.profiles.active=prod -jar application.jar"
 [System.IO.File]::WriteAllText("$DEPLOY_DIR\Procfile", $procContent)
 
 # .ebextensions
@@ -113,6 +115,7 @@ foreach ($e in $vz.Entries) {
     Write-Host "        $($e.FullName)  ($eKB KB)" -ForegroundColor Gray
 }
 $vz.Dispose()
+Remove-Item -LiteralPath $DEPLOY_DIR -Recurse -Force
 
 Write-Host ""
 Write-Host "===================================================" -ForegroundColor Cyan
@@ -121,7 +124,7 @@ Write-Host "===================================================" -ForegroundColo
 Write-Host " ZIP: $ZIP_PATH"                                    -ForegroundColor Yellow
 Write-Host ""
 Write-Host " Upload via AWS Console:"                           -ForegroundColor White
-Write-Host " EB > Medvastr-backend-env > Upload and deploy"    -ForegroundColor White
+Write-Host " EB > select your backend environment > Upload and deploy" -ForegroundColor White
 Write-Host ""
 Write-Host " SMTP reminder: Check EB env vars are set to:"     -ForegroundColor White
 Write-Host "   MAIL_HOST   = smtp.titan.email"                 -ForegroundColor Gray

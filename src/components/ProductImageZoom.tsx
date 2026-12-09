@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 
 interface ProductImageZoomProps {
     src: string;
@@ -21,10 +22,13 @@ export default function ProductImageZoom({ src, alt, className, onError }: Produ
                 height: '100%',
             }}
         >
-            <img
+            <Image
                 src={src}
                 alt={alt || "Product Image"}
                 onError={onError}
+                fill
+                sizes="100vw"
+                unoptimized
                 style={{
                     width: '100%',
                     height: '100%',

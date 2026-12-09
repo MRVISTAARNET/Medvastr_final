@@ -1,4 +1,4 @@
-import { Product } from "@/lib/data";
+import { ApiProduct, Product, ProductImage, ProductVariant } from "@/lib/data";
 import { normalizeMediaUrl } from "@/lib/api";
 
 const SIZE_ORDER = ["FREE SIZE", "FREE", "ONE SIZE", "OS", "XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"];
@@ -119,7 +119,7 @@ export function getColorHex(name: string, fallbackHex?: string): string {
   return '#ffffff';
 }
 
-function uniqueColors(variants: any[]): { hex: string; name: string }[] {
+function uniqueColors(variants: ProductVariant[]): { hex: string; name: string }[] {
   const seen = new Set<string>();
   const out: { hex: string; name: string }[] = [];
   for (const v of variants || []) {
@@ -134,7 +134,7 @@ function uniqueColors(variants: any[]): { hex: string; name: string }[] {
   return out;
 }
 
-function buildClrImgs(api: any, normalizedImgs: string[]): Record<string, string[]> {
+function buildClrImgs(api: ApiProduct, normalizedImgs: string[]): Record<string, string[]> {
   const colors = uniqueColors(api.variants || []);
   const clrImgs: Record<string, string[]> = {};
   if (colors.length === 0) return clrImgs;
@@ -143,8 +143,8 @@ function buildClrImgs(api: any, normalizedImgs: string[]): Record<string, string
 
   colors.forEach((c, i) => {
     const taggedFromMeta = imageMeta
-      .filter((img: any) => (img.colorHex || img.colorCode || "").toLowerCase() === c.hex.toLowerCase())
-      .map((img: any) => normalizeMediaUrl(img.imageUrl));
+      .filter((img: ProductImage) => (img.colorHex || img.colorCode || "").toLowerCase() === c.hex.toLowerCase())
+      .map((img: ProductImage) => normalizeMediaUrl(img.imageUrl || ""));
 
     const tagged = taggedFromMeta.length
       ? taggedFromMeta
@@ -158,7 +158,7 @@ function buildClrImgs(api: any, normalizedImgs: string[]): Record<string, string
 
     // 2. Second priority: Variant Hero Image
     const variantImg = (api.variants || []).find(
-      (v: any) => (v.colorHex === c.hex || getColorHex(v.colorName) === c.hex) && v.imageUrl
+      (v: ProductVariant) => (v.colorHex === c.hex || getColorHex(v.colorName || "") === c.hex) && v.imageUrl
     )?.imageUrl;
 
     if (tagged.length > 0) {
@@ -178,17 +178,18 @@ function buildClrImgs(api: any, normalizedImgs: string[]): Record<string, string
   return clrImgs;
 }
 
-export function mapApiProduct(p: any): Product {
+export function mapApiProduct(p: ApiProduct): Product {
   // Fix old wine color globally in API response
-  const fixColor = (hex: string) => hex?.toLowerCase() === '#722f37' ? '#3D274E' : hex;
+  const fixColor = (hex: string | undefined): string | undefined =>
+    hex?.toLowerCase() === '#722f37' ? '#3D274E' : hex;
 
-  const variants = (p.variants || []).map((v: any) => ({
+  const variants = (p.variants || []).map((v: ProductVariant) => ({
     ...v,
-    colorHex: getColorHex(v.colorName, fixColor(v.colorHex))
+    colorHex: getColorHex(v.colorName || "", fixColor(v.colorHex))
   }));
 
   if (p.images) {
-    p.images = p.images.map((img: any) => ({
+    p.images = p.images.map((img: ProductImage) => ({
       ...img,
       colorHex: fixColor(img.colorHex),
       colorCode: fixColor(img.colorCode)
@@ -221,18 +222,19 @@ export function mapApiProduct(p: any): Product {
   const clrs = colors.map((c) => c.hex);
   const clrNms = colors.map((c) => c.name);
   const variantSizes = [
-    ...new Set(variants.map((v: any) => v.size).filter(Boolean)),
+    ...new Set(variants.map((v: ProductVariant) => v.size).filter((value): value is string => Boolean(value))),
   ] as string[];
 
+  const productName = p.name || "Untitled Product";
   return {
     id: p.id,
     slug: p.slug,
-    name: p.name,
-    short: p.name.split(" ").slice(-2).join(" "),
-    fab: p.fabric,
-    type: p.type,
-    gen: p.gender,
-    price: Number(p.price),
+    name: productName,
+    short: productName.split(" ").slice(-2).join(" "),
+    fab: p.fabric ?? null,
+    type: p.type || "",
+    gen: p.gender || "",
+    price: Number(p.price ?? 0),
     origPrice: p.originalPrice ? Number(p.originalPrice) : undefined,
     rating: Number(p.rating ?? 4.5),
     rev: p.reviewCount ?? 0,
@@ -274,8 +276,8 @@ export function mapApiProduct(p: any): Product {
     seoKeywords: p.seoKeywords,
     tax: p.tax ? Number(p.tax) : undefined,
     shortDescription: p.shortDescription,
-    material: p.material,
-    tags: p.tags,
+    material: typeof p.material === "string" ? p.material : undefined,
+    tags: typeof p.tags === "string" ? p.tags : undefined,
     codDisabled: p.codDisabled !== undefined ? p.codDisabled : false,
     embroideryEnabled: p.embroideryEnabled !== undefined ? Boolean(p.embroideryEnabled) : false,
     embroideryConfig: p.embroideryConfig || "",
@@ -293,7 +295,7 @@ export function resolveVariantId(product: Product, size: string, colorHex: strin
     }
   }
   const match = variants.find(
-    (v: any) => v.size === lookupSize && (v.colorHex === colorHex || !v.colorHex)
+    (v: ProductVariant) => v.size === lookupSize && (v.colorHex === colorHex || !v.colorHex)
   );
   return match?.id;
 }
@@ -316,16 +318,16 @@ export function getSizesForColor(p: Product, colorIndex: number): string[] {
   const fromVariants = [
     ...new Set(
       p.variants
-        .filter((v: any) => v.colorHex === hex && v.size)
-        .map((v: any) => v.size as string)
+        .filter((v: ProductVariant) => v.colorHex === hex && v.size)
+        .map((v: ProductVariant) => v.size as string)
     ),
   ];
   return fromVariants.length ? sortSizes(fromVariants) : p.sizes || [];
 }
 
 /** Build API payload from admin / context product shape */
-export function toApiProductRequest(p: any) {
-  const imgs = Array.isArray(p.imgs) ? p.imgs : p.imgs ? [p.imgs] : p.imageUrls || [];
+export function toApiProductRequest(p: Product) {
+  const imgs = Array.isArray(p.imgs) ? p.imgs : p.imgs ? [p.imgs] : [];
   return {
     name: p.name,
     description: p.desc ?? p.description,

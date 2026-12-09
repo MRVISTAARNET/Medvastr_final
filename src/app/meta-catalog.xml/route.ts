@@ -1,3 +1,5 @@
+import { getMetaCatalogProducts } from "@/lib/metaCatalog";
+
 function escapeXml(unsafe: string | null | undefined): string {
   if (!unsafe) return "";
   return String(unsafe)
@@ -59,8 +61,8 @@ export async function GET() {
     });
 
     if (apiRes.ok) {
-      const data = await apiRes.json();
-      const products: any[] = data?.data?.content || data?.data || [];
+      const data: unknown = await apiRes.json();
+      const products = getMetaCatalogProducts(data);
 
       for (const p of products) {
         if (p.active === false) continue;
@@ -69,8 +71,12 @@ export async function GET() {
         let imageUrl = `${S3_BASE}/women-scrub-1.jpg`;
 
         if (Array.isArray(p.images) && p.images.length > 0) {
-          const primary = p.images.find((img: any) => img.primary) || p.images[0];
-          imageUrl = primary?.imageUrl || primary?.url || imageUrl;
+          const primary = p.images.find((img) => img.primary === true) || p.images[0];
+          if (typeof primary?.imageUrl === "string") {
+            imageUrl = primary.imageUrl;
+          } else if (typeof primary?.url === "string") {
+            imageUrl = primary.url;
+          }
         } else if (Array.isArray(p.imageUrls) && p.imageUrls.length > 0) {
           imageUrl = p.imageUrls[0];
         }
@@ -94,7 +100,7 @@ export async function GET() {
     </item>`;
       }
     }
-  } catch (err) {
+  } catch {
     // Ignore error, fallback items will be rendered below
   }
 

@@ -17,7 +17,7 @@ export default function AnalyticsTrackerProvider({ children }: { children: React
     if (lastTrackedPath.current !== fullUrl) {
       lastTrackedPath.current = fullUrl;
       setTimeout(() => {
-        trackAnalyticsEvent("PAGE_VIEW", null, fullUrl, document.title);
+        trackAnalyticsEvent("PAGE_VIEW", undefined, fullUrl, document.title);
       }, 300);
     }
   }, [pathname, searchParams]);

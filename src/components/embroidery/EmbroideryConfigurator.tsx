@@ -3,9 +3,7 @@
 import React, { useState } from 'react';
 import {
   EmbroideryCustomizationState,
-  EmbroideryOptionType,
   EmbroideryPrices,
-  FontStyleType,
   TextColorChoice,
 } from '@/types/embroidery';
 
@@ -19,26 +17,6 @@ interface EmbroideryConfiguratorProps {
 }
 
 // Icon list definition
-const classicIcons = [
-  { id: 'caduceus', name: 'Caduceus', symbol: '⚕️' },
-  { id: 'heart', name: 'Heart', symbol: '🫀' },
-  { id: 'stethoscope', name: 'Stethoscope', symbol: '🩺' },
-  { id: 'rn', name: 'RN Badge', symbol: '🥼' },
-  { id: 'cross', name: 'Red Cross', symbol: '➕' },
-  { id: 'emergency', name: 'Star of Life', symbol: '✳️' },
-  { id: 'tooth', name: 'Tooth', symbol: '🦷' },
-  { id: 'syringe', name: 'Syringe', symbol: '💉' },
-  { id: 'ecg', name: 'ECG Monitor', symbol: '📈' },
-];
-
-const limitedIcons = [
-  { id: 'organ', name: 'Anatomy', symbol: '🫁' },
-  { id: 'kidney', name: 'Kidney', symbol: '🧬' },
-  { id: 'injection', name: 'Care Syringe', symbol: '🧪' },
-  { id: 'smile_tooth', name: 'Smile Tooth', symbol: '😃' },
-  { id: 'flag_india', name: 'India Flag', symbol: '🇮🇳' },
-];
-
 export const EmbroideryConfigurator: React.FC<EmbroideryConfiguratorProps> = ({
   customization,
   prices,
@@ -47,7 +25,6 @@ export const EmbroideryConfigurator: React.FC<EmbroideryConfiguratorProps> = ({
   onReset,
   onProceed,
 }) => {
-  const [uploadError, setUploadError] = useState<string | null>(null);
   const [nameError, setNameError] = useState(false);
 
   // Current title based on option
@@ -57,32 +34,6 @@ export const EmbroideryConfigurator: React.FC<EmbroideryConfiguratorProps> = ({
       : customization.selectedOption === 'top'
       ? 'Top Embroidery'
       : 'Bottom Embroidery';
-
-  // Handle Logo Upload Validation
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setUploadError(null);
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    // Check format (JPG/JPEG)
-    if (!['image/jpeg', 'image/jpg'].includes(file.type.toLowerCase())) {
-      setUploadError('Uploaded file must be JPG or JPEG format.');
-      return;
-    }
-
-    // Check 5MB limit
-    if (file.size > 5 * 1024 * 1024) {
-      setUploadError('File size exceeds 5MB limit.');
-      return;
-    }
-
-    const objectUrl = URL.createObjectURL(file);
-    onChangeCustomization({
-      customLogoUrl: objectUrl,
-      customLogoFileName: file.name,
-      customLogoSize: file.size,
-    });
-  };
 
   return (
     <div className="embroidery-configurator-container">

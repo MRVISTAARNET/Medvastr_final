@@ -2,6 +2,7 @@
 import { useContext, useEffect } from "react";
 import { AppContext } from "@/context/AppContext";
 import ProductCard from "@/components/ProductCard";
+import type { Product } from "@/lib/data";
 
 export default function NewArrivalsPage() {
   useEffect(() => {
@@ -14,14 +15,17 @@ export default function NewArrivalsPage() {
   const { collections, products } = ctx;
 
   // Get New Arrivals collection
-  const newArrivalsCollection = collections.find((c: any) => c.collectionType === "NEW_ARRIVALS");
+  const newArrivalsCollection = collections.find((c) => c.collectionType === "NEW_ARRIVALS");
+  const bannerImageUrl = typeof newArrivalsCollection?.imageUrl === "string"
+    ? newArrivalsCollection.imageUrl
+    : undefined;
 
   // Get recently added products (from last 30 days)
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-  const newArrivals = products.filter((p: any) => {
-    const createdDate = new Date(p.createdAt);
+  const newArrivals = products.filter((p: Product) => {
+    const createdDate = new Date(p.createdAt || 0);
     const isRecentlyAdded = createdDate > thirtyDaysAgo;
     const hasNewBadge = (p.badge || "").toLowerCase().includes("new");
     return isRecentlyAdded || hasNewBadge;
@@ -38,10 +42,10 @@ export default function NewArrivalsPage() {
       </div>
 
       {/* Banner if exists */}
-      {newArrivalsCollection?.imageUrl && (
+      {bannerImageUrl && (
         <div className="w-full h-64 bg-gradient-to-r from-purple-500 to-pink-500 relative overflow-hidden">
           <img
-            src={newArrivalsCollection.imageUrl}
+            src={bannerImageUrl}
             alt="New Arrivals Banner"
             className="w-full h-full object-cover"
           />
@@ -51,7 +55,7 @@ export default function NewArrivalsPage() {
       {/* Products Grid */}
       <div className="max-w-7xl mx-auto px-4 py-12">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {newArrivals.map((product: any) => (
+          {newArrivals.map((product) => (
             <ProductCard key={product.id} p={product} />
           ))}
         </div>

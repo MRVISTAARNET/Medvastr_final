@@ -5,7 +5,63 @@ import AdminTopbar from '@/components/admin/AdminTopbar';
 import { fmt, fmtNum, fmtDate, fmtDateTime } from '@/lib/data';
 import { API_BASE, authHeaders } from '@/lib/api';
 
-const downloadCSV = (data: any[], fileName: string) => {
+interface OrderItem {
+  productName: string;
+  quantity?: number;
+  imageUrl?: string;
+  sku?: string;
+  size?: string;
+  colorName?: string;
+  totalPrice: number;
+  embroideryDetails?: string;
+  embroideryPrice?: number;
+}
+
+interface OrderApiRecord {
+  id: number;
+  orderNumber: string;
+  shippingName?: string;
+  shippingPhone?: string;
+  items?: OrderItem[];
+  totalAmount: number;
+  status: string;
+  paymentStatus?: string;
+  shiprocketSyncStatus?: string;
+  createdAt: string;
+  shippingCity?: string;
+  paymentMethod?: string;
+  paymentId?: string | null;
+  razorpayOrderId?: string | null;
+  trackingNumber?: string;
+  courierName?: string;
+  promoCode?: string;
+  shiprocketOrderId?: string | null;
+}
+
+interface AdminOrder {
+  id: number;
+  num: string;
+  customer: string;
+  phone: string;
+  items: number;
+  totalUnits: number;
+  itemsList: OrderItem[];
+  total: number;
+  status: string;
+  paymentStatus: string;
+  shiprocketStatus: string;
+  date: string;
+  city: string;
+  payment: string;
+  razorpayId: string | null;
+  razorpayOrderId: string | null;
+  awb: string;
+  courier: string;
+  promoCode: string;
+  shiprocketOrderId: string | null;
+}
+
+const downloadCSV = <T extends object>(data: T[], fileName: string) => {
   if (!data || !data.length) return;
   const headers = Object.keys(data[0]).join(',');
   const rows = data.map(obj =>
@@ -24,12 +80,12 @@ export default function AdminOrders() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [page, setPage] = useState(0);
-  const [orders, setOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingOrder, setEditingOrder] = useState<any>(null);
+  const [editingOrder, setEditingOrder] = useState<AdminOrder | null>(null);
   const [debugResponse, setDebugResponse] = useState<string | null>(null);
   const [singleSyncing, setSingleSyncing] = useState(false);
 
@@ -40,15 +96,15 @@ export default function AdminOrders() {
       const res = await fetch(`${API_BASE}/orders/admin/all?size=200`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
-      const data = await res.json();
+      const data: { success: boolean; data: { content: OrderApiRecord[] } } = await res.json();
       if (data.success) {
-        setOrders(data.data.content.map((o: any) => ({
+        const mappedOrders: AdminOrder[] = data.data.content.map((o) => ({
           id: o.id,
           num: o.orderNumber,
           customer: o.shippingName || 'Unknown',
           phone: o.shippingPhone || '',
           items: o.items?.length || 0,
-          totalUnits: o.items?.reduce((sum: number, item: any) => sum + (item.quantity || 1), 0) || 0,
+          totalUnits: o.items?.reduce((sum, item) => sum + (item.quantity || 1), 0) || 0,
           itemsList: o.items || [],
           total: o.totalAmount,
           status: o.status,
@@ -63,7 +119,8 @@ export default function AdminOrders() {
           courier: o.courierName || '',
           promoCode: o.promoCode || '',
           shiprocketOrderId: o.shiprocketOrderId || null
-        })));
+        }));
+        setOrders(mappedOrders);
       }
     } catch (e) {
       console.error("Failed to fetch orders");
@@ -72,7 +129,7 @@ export default function AdminOrders() {
     }
   }, []);
 
-  useEffect(() => { fetchOrders(); }, [fetchOrders]);
+  useEffect(() => { void Promise.resolve().then(fetchOrders); }, [fetchOrders]);
 
   const filteredOrders = orders.filter(o => {
     const matchesSearch = !search ||
@@ -215,12 +272,12 @@ export default function AdminOrders() {
       return <span className={`badge ${cls}`}>🚀 {srStatus}</span>;
     }
 
-    const map: any = {
+    const map: Record<string, string> = {
       DELIVERED: 'b-grn', SHIPPED: 'b-blue', OUT_FOR_DELIVERY: 'b-blue',
       PROCESSING: 'b-warn', PENDING: 'b-purple', CONFIRMED: 'b-purple', PACKED: 'b-warn',
       CANCELLED: 'b-red', REFUNDED: 'b-gray', RETURN_REQUESTED: 'b-warn', RETURNED: 'b-red',
     };
-    const labels: any = {
+    const labels: Record<string, string> = {
       PENDING: 'New',
       CONFIRMED: 'Ready to Ship',
       PROCESSING: 'Pickups & Manifests',
@@ -246,7 +303,7 @@ export default function AdminOrders() {
           {/* ── Status Summary Cards ── */}
           <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(6, 1fr)', marginBottom: '22px' }}>
             {['ALL', 'UNPAID', 'PENDING', 'PROCESSING', 'SHIPPED', 'DELIVERED'].map(s => {
-              const labelMap: any = {
+              const labelMap: Record<string, string> = {
                 ALL: 'All Orders',
                 UNPAID: 'Unpaid / Abandoned',
                 PENDING: 'New / Confirmed',
@@ -502,7 +559,7 @@ export default function AdminOrders() {
                     ⚠️ UNPAID ONLINE ORDER (Razorpay Checkout Abandoned)
                   </div>
                   <div style={{ fontSize: '12px', lineHeight: '1.5' }}>
-                    This customer clicked "Place Order" for <strong>{fmt(editingOrder.total)}</strong>, but closed/abandoned the Razorpay payment window before entering card/UPI details (Razorpay Receipt: <code>{editingOrder.num}</code>, Razorpay Order ID: <code>{editingOrder.razorpayOrderId || 'Created'}</code>, Attempts: 0, Collected: ₹0.00). 
+                    This customer clicked &quot;Place Order&quot; for <strong>{fmt(editingOrder.total)}</strong>, but closed/abandoned the Razorpay payment window before entering card/UPI details (Razorpay Receipt: <code>{editingOrder.num}</code>, Razorpay Order ID: <code>{editingOrder.razorpayOrderId || 'Created'}</code>, Attempts: 0, Collected: ₹0.00).
                     <br />
                     <strong style={{ color: '#9a3412' }}>Note:</strong> Shiprocket sync and confirmation emails are paused until payment is completed. Do NOT dispatch this order.
                   </div>
@@ -628,7 +685,7 @@ export default function AdminOrders() {
                       </tr>
                     </thead>
                     <tbody>
-                      {(editingOrder.itemsList || []).map((item: any, idx: number) => (
+                      {(editingOrder.itemsList || []).map((item, idx) => (
                         <tr key={idx} style={{ borderBottom: '1px solid var(--bdr)' }}>
                           <td style={{ padding: '8px 0', fontWeight: 500 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -639,7 +696,12 @@ export default function AdminOrders() {
                                   <div style={{ fontSize: '11px', color: '#0d9488', marginTop: '2px', fontWeight: 600 }}>
                                     ✨ Custom Embroidery (+₹{item.embroideryPrice || 99}): {(() => {
                                       try {
-                                        const parsed = JSON.parse(item.embroideryDetails);
+                                        const parsed = JSON.parse(item.embroideryDetails || '{}') as {
+                                          line1?: string;
+                                          line2?: string;
+                                          textColor?: string;
+                                          fontStyle?: string;
+                                        };
                                         const lines = [parsed.line1, parsed.line2].filter(Boolean).join(' / ');
                                         return lines ? `${lines} (${parsed.textColor || 'white'}, ${parsed.fontStyle || 'block'})` : item.embroideryDetails;
                                       } catch {

@@ -3,6 +3,17 @@ import { SITE_URL, API_BASE } from "@/lib/api";
 import { HARDCODED_CATEGORIES, type CategoryNode } from "@/lib/navData";
 import { buildCategoryPath } from "@/lib/categoryUtils";
 
+interface SitemapProduct {
+  slug?: string;
+  active?: boolean;
+  createdAt?: string;
+}
+
+interface SitemapPost {
+  slug?: string;
+  publishedAt?: string;
+}
+
 const STATIC_ROUTES = [
   "",
   "/products",
@@ -84,8 +95,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         const products = productsJson?.data?.content || productsJson?.content || [];
         if (Array.isArray(products)) {
           const productEntries: MetadataRoute.Sitemap = products
-            .filter((p: any) => p && p.slug && p.active !== false)
-            .map((p: any) => ({
+            .filter((p: SitemapProduct) => p && p.slug && p.active !== false)
+            .map((p: SitemapProduct) => ({
               url: `${SITE_URL}/product/${p.slug}`,
               lastModified: p.createdAt ? new Date(p.createdAt) : now,
               changeFrequency: "weekly" as const,
@@ -118,8 +129,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         const posts = blogJson?.content || [];
         if (Array.isArray(posts)) {
           const postEntries: MetadataRoute.Sitemap = posts
-            .filter((p: any) => p && p.slug)
-            .map((p: any) => ({
+            .filter((p: SitemapPost) => p && p.slug)
+            .map((p: SitemapPost) => ({
               url: `${SITE_URL}/blog/${p.slug}`,
               lastModified: p.publishedAt ? new Date(p.publishedAt) : now,
               changeFrequency: "monthly" as const,

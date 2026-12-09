@@ -262,7 +262,17 @@ export function buildNavFromCategories(tree: CategoryNode[]) {
     });
 }
 
-export function isScrubSuitItem(item: any): boolean {
+export function isScrubSuitItem(item: {
+  name?: string;
+  type?: string;
+  cat?: string | number;
+  categoryName?: string;
+  subcategoryName?: string;
+  childCategoryName?: string;
+  categoryIds?: string;
+  short?: string;
+  desc?: string;
+}): boolean {
   if (!item) return false;
 
   // NOTE: Items with embroidery are still scrub suits — embroidery is just a customization add-on.
@@ -301,4 +311,3 @@ export function isScrubSuitItem(item: any): boolean {
 
   return combined.includes("scrub") || combined.includes("suit");
 }
-

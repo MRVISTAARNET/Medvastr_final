@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useApp } from "@/context/AppContext";
 
 interface MegaMenuProps {
   items: {

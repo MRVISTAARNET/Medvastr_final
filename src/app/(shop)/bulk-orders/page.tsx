@@ -92,7 +92,7 @@ export default function BulkOrderPage() {
         {/* ── PROCESS STEPS ── */}
         <section className="process-sec">
           <h2 className="sec-heading">Bulk Ordering Made Simple</h2>
-          <p className="sec-sub">Fill out the form and we'll take care of the rest.</p>
+          <p className="sec-sub">Fill out the form and we&apos;ll take care of the rest.</p>
           <div className="steps-flow">
             <div className="steps-line"></div>
             {steps.map((s, idx) => (
@@ -120,7 +120,7 @@ export default function BulkOrderPage() {
                 <div className="cat-img-wrap">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={c.img} alt={c.t} className="cat-img"
-                    onError={(e) => { (e.target as any).style.display = "none"; }} />
+                    onError={(e) => { e.currentTarget.style.display = "none"; }} />
                 </div>
                 <div className="cat-info">
                   <h3 className="cat-title">{c.t}</h3>
@@ -134,7 +134,7 @@ export default function BulkOrderPage() {
 
         {/* ── HELP BANNER ── */}
         <div className="help-banner">
-          <div className="help-text">Planning a bulk order? We're here to help.</div>
+          <div className="help-text">Planning a bulk order? We&apos;re here to help.</div>
           <div className="help-btns">
             <button onClick={handleScrollToForm} className="btn-outline">Get a Quote</button>
             <a href="tel:+918976488911" className="btn-solid">Call Now</a>
@@ -570,12 +570,6 @@ function SmartBanner({ base, title }: { base: string; title: string }) {
   const [src, setSrc] = React.useState(base + ".jpg");
   const [srcMob, setSrcMob] = React.useState(base + "-mob.jpg");
   const [failed, setFailed] = React.useState(false);
-
-  React.useEffect(() => {
-    setSrc(base + ".jpg");
-    setSrcMob(base + "-mob.jpg");
-    setFailed(false);
-  }, [base]);
 
   const tryNext = () => {
     if (src.endsWith(".jpg")) { setSrc(base + ".png"); }

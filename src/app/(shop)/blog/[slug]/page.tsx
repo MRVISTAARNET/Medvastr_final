@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { SITE_URL } from "@/lib/api";
 import { serverFetchPage } from "@/lib/server-api";
 import JsonLd from "@/components/JsonLd";
-import BlogPostClient from "./BlogPostClient";
+import BlogPostClient, { type BlogPost, type RelatedBlogPost } from "./BlogPostClient";
 
 export const revalidate = 300;
 
@@ -10,7 +10,7 @@ type PageProps = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const post = await serverFetchPage<any>(`/blog/posts/${encodeURIComponent(slug)}`, 300);
+  const post = await serverFetchPage<BlogPost>(`/blog/posts/${encodeURIComponent(slug)}`, 300);
   if (!post) return { title: "Blog" };
   return {
     title: post.seoTitle || post.title,
@@ -27,9 +27,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function BlogPostPage({ params }: PageProps) {
   const { slug } = await params;
-  const post = await serverFetchPage<any>(`/blog/posts/${encodeURIComponent(slug)}`, 300);
+  const post = await serverFetchPage<BlogPost>(`/blog/posts/${encodeURIComponent(slug)}`, 300);
   const related = post
-    ? await serverFetchPage<any[]>(`/blog/posts/${encodeURIComponent(slug)}/related`, 300)
+    ? await serverFetchPage<RelatedBlogPost[]>(`/blog/posts/${encodeURIComponent(slug)}/related`, 300)
     : [];
 
   const jsonLd = post

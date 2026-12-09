@@ -3,6 +3,43 @@
 import React from "react";
 import { fmt, fmtDate } from "@/lib/data";
 
+export interface InvoiceItem {
+  unitPrice?: number;
+  totalPrice?: number;
+  quantity?: number;
+  productName?: string;
+  size?: string;
+  colorName?: string;
+  sku?: string;
+  embroideryDetails?: string;
+  embroideryPrice?: number;
+  [key: string]: unknown;
+}
+
+export interface InvoiceOrder {
+  orderNumber?: string;
+  items?: InvoiceItem[];
+  subtotal?: number;
+  shippingAmount?: number;
+  codFee?: number;
+  discountAmount?: number;
+  totalAmount?: number;
+  taxAmount?: number;
+  shippingState?: string;
+  createdAt?: string | Date;
+  paymentMethod?: string;
+  paymentStatus?: string;
+  shippingName?: string;
+  shippingAddress?: string;
+  shippingCity?: string;
+  shippingPincode?: string;
+  shippingPhone?: string;
+  userEmail?: string;
+  trackingNumber?: string;
+  courierName?: string;
+  [key: string]: unknown;
+}
+
 export function numberToWords(num: number): string {
   if (!num || isNaN(num)) return "Zero Rupees Only";
   const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ', 'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
@@ -22,12 +59,12 @@ export function numberToWords(num: number): string {
   return words ? words + " Rupees Only" : "Zero Rupees Only";
 }
 
-export function getInvoiceNo(order: any, fallback?: string): string {
+export function getInvoiceNo(order: InvoiceOrder, fallback?: string): string {
   return `INV-${(order?.orderNumber || fallback || "").replace(/[^a-zA-Z0-9-]/g, "")}`;
 }
 
 /** Printable A4 GST tax invoice. Used by the single invoice page and the admin bulk-print page. */
-export default function InvoiceSheet({ order, orderNumber }: { order: any; orderNumber?: string }) {
+export default function InvoiceSheet({ order, orderNumber }: { order: InvoiceOrder; orderNumber?: string }) {
   const items = order.items || [];
   const subtotal = Math.round(order.subtotal || 0);
   const shipping = Math.round(order.shippingAmount || 0);
@@ -133,9 +170,10 @@ export default function InvoiceSheet({ order, orderNumber }: { order: any; order
           <tbody>
             {items.length === 0 ? (
               <tr><td colSpan={7} style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>Item details unavailable</td></tr>
-            ) : items.map((item: any, idx: number) => {
+            ) : items.map((item: InvoiceItem, idx: number) => {
               const itemRate = item.unitPrice || 0;
-              const itemTotal = item.totalPrice || (itemRate * item.quantity);
+              const itemQuantity = item.quantity ?? 0;
+              const itemTotal = item.totalPrice ?? (itemRate * itemQuantity);
 
               return (
                 <tr key={idx}>
@@ -149,8 +187,13 @@ export default function InvoiceSheet({ order, orderNumber }: { order: any; order
                       <div className="inv-item-embroidery">
                         ✨ Custom Embroidery (+₹{item.embroideryPrice || 99}): {(() => {
                           try {
-                            const p = JSON.parse(item.embroideryDetails);
-                            return [p.line1, p.line2].filter(Boolean).join(' / ') + ` (${p.textColor || 'white'})`;
+                            const parsed: unknown = JSON.parse(item.embroideryDetails);
+                            if (typeof parsed !== "object" || parsed === null) return item.embroideryDetails;
+                            const details = parsed;
+                            const line1 = "line1" in details && typeof details.line1 === "string" ? details.line1 : "";
+                            const line2 = "line2" in details && typeof details.line2 === "string" ? details.line2 : "";
+                            const textColor = "textColor" in details && typeof details.textColor === "string" ? details.textColor : "white";
+                            return [line1, line2].filter(Boolean).join(' / ') + ` (${textColor})`;
                           } catch { return item.embroideryDetails; }
                         })()}
                       </div>

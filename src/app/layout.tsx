@@ -146,7 +146,6 @@ export default function RootLayout({
           as="image"
           href="https://d2tnzshqdaedbc.cloudfront.net/home-hero-1-mob.jpg"
           media="(max-width: 768px)"
-          // @ts-ignore
           fetchPriority="high"
         />
         <link
@@ -154,7 +153,6 @@ export default function RootLayout({
           as="image"
           href="https://d2tnzshqdaedbc.cloudfront.net/home-hero-1.jpg"
           media="(min-width: 769px)"
-          // @ts-ignore
           fetchPriority="high"
         />
       </head>
@@ -171,8 +169,8 @@ export default function RootLayout({
             style={{ display: "none", visibility: "hidden" }}
           />
         </noscript>
-        <JsonLd data={organizationSchema as any} />
-        <JsonLd data={websiteSchema as any} />
+        <JsonLd data={organizationSchema as unknown as Record<string, unknown>} />
+        <JsonLd data={websiteSchema as unknown as Record<string, unknown>} />
         <Suspense fallback={null}>
           <AnalyticsTrackerProvider>
             {children}
@@ -215,9 +213,10 @@ export default function RootLayout({
           }}
         />
         <noscript>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            height="1"
-            width="1"
+            height={1}
+            width={1}
             style={{ display: "none" }}
             src="https://www.facebook.com/tr?id=1039186435194125&ev=PageView&noscript=1"
             alt=""

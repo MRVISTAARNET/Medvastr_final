@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Image from 'next/image';
 import { EmbroideryCustomizationState, FontStyleType, TextColorChoice } from '@/types/embroidery';
 
 interface EmbroideryScrubPreviewProps {
@@ -66,8 +67,10 @@ export const EmbroideryScrubPreview: React.FC<EmbroideryScrubPreviewProps> = ({
   const [isImgLoading, setIsImgLoading] = React.useState(true);
 
   React.useEffect(() => {
-    setCurrentImgIndex(0);
-    setIsImgLoading(true);
+    queueMicrotask(() => {
+      setCurrentImgIndex(0);
+      setIsImgLoading(true);
+    });
   }, [embroideryPreviewImage, baseScrubImage, selectedColorName]);
 
   const activeSrc = imageCandidates[currentImgIndex] || imageCandidates[0];
@@ -93,10 +96,13 @@ export const EmbroideryScrubPreview: React.FC<EmbroideryScrubPreviewProps> = ({
             <span style={{ fontSize: '12px', fontWeight: 600, color: '#94a3b8', letterSpacing: '0.05em' }}>Loading Scrub Preview...</span>
           </div>
         )}
-        <img
+        <Image
           key={activeSrc}
           src={activeSrc}
           alt={`Scrub top chest embroidery preview - ${selectedColorName}`}
+          fill
+          sizes="100vw"
+          unoptimized
           onLoad={() => setIsImgLoading(false)}
           onError={handleImageError}
           className="preview-scrub-img"

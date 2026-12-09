@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useApp } from "@/context/AppContext";
-import { fmt } from "@/lib/data";
+import { fmt, Product } from "@/lib/data";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { getImagesForColor } from "@/lib/productUtils";
@@ -14,6 +14,14 @@ interface CartDrawerProps {
   onClose: () => void;
 }
 
+interface PromoCode {
+  id?: string | number;
+  code: string;
+  active?: boolean;
+  discountValue?: number;
+  discountType?: "PERCENTAGE" | "FLAT" | string;
+}
+
 export default function CartDrawer({ open, onClose }: CartDrawerProps) {
   const { cart, updateCartQty, removeFromCart, storeSettings, products, addToCart, appliedPromo, setAppliedPromo, toast } = useApp();
   const router = useRouter();
@@ -24,7 +32,7 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
   // Promo Code State
   const [promoCodeInput, setPromoCodeInput] = useState("");
   const [promoLoading, setPromoLoading] = useState(false);
-  const [activePromos, setActivePromos] = useState<any[]>([]);
+  const [activePromos, setActivePromos] = useState<PromoCode[]>([]);
 
   // Fetch active promo codes created in admin
   useEffect(() => {
@@ -33,7 +41,7 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
         .then((res) => res.json())
         .then((data) => {
           if (Array.isArray(data)) {
-            setActivePromos(data.filter((p: any) => p.active !== false));
+            setActivePromos(data.filter((p: PromoCode) => p.active !== false));
           }
         })
         .catch(() => {});
@@ -41,7 +49,7 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
   }, [open]);
 
   // Essential Embroidery Modal State
-  const [essentialEmbroideryModal, setEssentialEmbroideryModal] = useState<{ prod: any; colorIdx: number; size: string } | null>(null);
+  const [essentialEmbroideryModal, setEssentialEmbroideryModal] = useState<{ prod: Product; colorIdx: number; size: string } | null>(null);
 
   const totalQty = cart.reduce((a, b) => a + b.qty, 0);
   const sub = cart.reduce((s, i) => s + i.price * i.qty, 0);
@@ -141,7 +149,7 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
 
   const genderCandidates = products.filter((p) => {
     if (cartProductIds.has(p.id)) return false;
-    const pCatStr = (p.name + " " + (p.type || "") + " " + String((p as any).cat || "")).toLowerCase();
+    const pCatStr = (p.name + " " + (p.type || "") + " " + String(p.cat || "")).toLowerCase();
     const isPWomen = pCatStr.includes("women");
     const isPMen = pCatStr.includes("men") && !isPWomen;
 
@@ -370,10 +378,13 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
                               title="Click to zoom image"
                             >
                               {thumbImg ? (
-                                <img
+                                <Image
                                   src={thumbImg.split("?")[0]}
                                   alt={prod.name}
                                   className="upsell-thumb-img"
+                                  fill
+                                  sizes="80px"
+                                  unoptimized
                                 />
                               ) : (
                                 <div className="upsell-thumb-emoji">📦</div>
@@ -385,10 +396,10 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
                               <div className="upsell-name">{prod.name}</div>
                               <div className="upsell-prices">
                                 <span className="upsell-price">{fmt(prod.price)}</span>
-                                {((prod as any).mrp || prod.origPrice) &&
-                                  ((prod as any).mrp || prod.origPrice) > prod.price && (
+                                {(prod.mrp || prod.origPrice) &&
+                                  (prod.mrp || prod.origPrice)! > prod.price && (
                                     <span className="upsell-mrp">
-                                      {fmt((prod as any).mrp || prod.origPrice)}
+                                      {fmt(prod.mrp || prod.origPrice || 0)}
                                     </span>
                                   )}
                               </div>
@@ -706,10 +717,13 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
               className="lightbox-img-wrap"
               onClick={(e) => e.stopPropagation()}
             >
-              <img
+              <Image
                 src={lightboxGallery.imgs[lightboxGallery.activeIdx]}
                 alt="Product View"
                 className="lightbox-img"
+                fill
+                sizes="90vw"
+                unoptimized
               />
             </div>
 

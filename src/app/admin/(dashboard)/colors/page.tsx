@@ -1,20 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { API_BASE, authHeaders } from "@/lib/api";
 
+interface Color {
+  id: number;
+  name: string;
+  hexCode: string;
+  displayOrder: number;
+  active: boolean;
+}
+
 export default function AdminColorsPage() {
-  const [items, setItems] = useState<any[]>([]);
+  const [items, setItems] = useState<Color[]>([]);
   const [form, setForm] = useState({ name: "", hexCode: "#000000", displayOrder: 0, active: true });
   const [editingId, setEditingId] = useState<number | null>(null);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     const token = localStorage.getItem("token");
     const res = await fetch(`${API_BASE}/admin/colors`, { headers: authHeaders(token) });
-    setItems(await res.json());
-  };
+    setItems(await res.json() as Color[]);
+  }, []);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();

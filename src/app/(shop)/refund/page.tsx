@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function ShippingRefundPage() {
   const S = {
     wrap: { maxWidth: '1400px', margin: '0 auto', padding: '64px 24px', fontFamily: 'inherit' },
@@ -20,7 +22,7 @@ export default function ShippingRefundPage() {
     <div style={S.wrap}>
       <div style={S.hero}>
         <div style={S.heroTitle}>Shipping & Refund Policies</div>
-        <p style={S.heroSub}>Here's everything you need to know about our shipping timelines, how to return or exchange an item, and when to expect your refund.</p>
+        <p style={S.heroSub}>Here&apos;s everything you need to know about our shipping timelines, how to return or exchange an item, and when to expect your refund.</p>
       </div>
 
       {/* Shipping Policy */}
@@ -109,9 +111,9 @@ export default function ShippingRefundPage() {
         <div style={{ fontSize: '28px', marginBottom: '10px' }}>🤝</div>
         <div style={{ fontWeight: 800, fontSize: '1.2rem', marginBottom: '8px' }}>Need help with a return or refund?</div>
         <p style={{ color: 'rgba(255,255,255,0.82)', marginBottom: '20px', fontSize: '15px' }}>Our support team responds within 24 hours.</p>
-        <a href="/contact" style={{ background: 'white', color: '#059669', padding: '12px 28px', borderRadius: '10px', fontWeight: 700, textDecoration: 'none', fontSize: '15px' }}>
+        <Link href="/contact" style={{ background: 'white', color: '#059669', padding: '12px 28px', borderRadius: '10px', fontWeight: 700, textDecoration: 'none', fontSize: '15px' }}>
           Contact Support →
-        </a>
+        </Link>
       </div>
     </div>
   );

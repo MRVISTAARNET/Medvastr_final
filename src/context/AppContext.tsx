@@ -1,19 +1,109 @@
 "use client";
 
 import React, { createContext, useContext, useReducer, useState, useCallback, useEffect } from "react";
-import { Product, cn } from "@/lib/data";
+import { ApiProduct, Product, cn } from "@/lib/data";
 import {
   API_BASE,
   TOKEN_KEY,
   UNAUTHORIZED_EVENT,
   apiJson,
-  authHeaders,
   clearToken,
   getToken,
 } from "@/lib/api";
 import { mapApiProduct, toApiProductRequest, resolveVariantId } from "@/lib/productUtils";
-import { NAV_DATA, HARDCODED_CATEGORIES, type CategoryNode } from "@/lib/navData";
+import { HARDCODED_CATEGORIES } from "@/lib/navData";
 import { trackAddToCart } from "@/lib/metaPixel";
+
+interface EmbroideryCartCustomization {
+  selectedOption: string;
+  line1?: string;
+  line2?: string;
+  fontStyle?: string;
+  textColor?: string;
+  totalEmbroideryPrice?: number;
+}
+export interface EmbroideryCustomizationInput {
+  line1?: string;
+  line2?: string;
+  selectedOption?: string;
+  totalEmbroideryPrice?: number;
+  fontStyle?: string;
+  textColor?: string;
+  selectedIconId?: string;
+  customLogoUrl?: string | null;
+  customLogoFileName?: string | null;
+  customLogoSize?: number | null;
+  textPositionPlacement?: string;
+  iconPositionPlacement?: string;
+}
+
+interface WishlistEntry {
+  variantId?: string;
+  productId: number | string;
+}
+
+interface CartApiItem {
+  id?: number;
+  productId: number;
+  productName: string;
+  price: number;
+  imageUrl?: string;
+  colorName?: string;
+  colorHex?: string;
+  size?: string;
+  quantity: number;
+  variantId?: number;
+  embroideryDetails?: string;
+  embroideryPrice?: number;
+}
+
+interface CartApiResponse {
+  items: CartApiItem[];
+}
+
+function isEmbroideryCustomization(value: unknown): value is EmbroideryCartCustomization {
+  if (typeof value !== "object" || value === null) return false;
+  if (!("selectedOption" in value) || !("line1" in value) || !("line2" in value)) return false;
+  return typeof value.selectedOption === "string";
+}
+
+function parseEmbroideryCustomization(value: string): EmbroideryCartCustomization | undefined {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!isEmbroideryCustomization(parsed)) return undefined;
+    return {
+      selectedOption: parsed.selectedOption,
+      line1: typeof parsed.line1 === "string" ? parsed.line1 : undefined,
+      line2: typeof parsed.line2 === "string" ? parsed.line2 : undefined,
+      fontStyle: typeof parsed.fontStyle === "string" ? parsed.fontStyle : undefined,
+      textColor: typeof parsed.textColor === "string" ? parsed.textColor : undefined,
+      totalEmbroideryPrice: typeof parsed.totalEmbroideryPrice === "number" ? parsed.totalEmbroideryPrice : undefined,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+export interface Banner {
+  id: number;
+  isActive: boolean;
+  position: string;
+  imageUrl: string;
+  linkUrl?: string;
+  title?: string;
+}
+
+export interface Collection {
+  id: number;
+  name: string;
+  [key: string]: unknown;
+}
+
+export interface BulkOrderTier {
+  minQuantity: number;
+  discountPercent: number;
+  [key: string]: unknown;
+}
 
 interface CartItem extends Product {
   k: string;
@@ -22,8 +112,8 @@ interface CartItem extends Product {
   size: string;
   qty: number;
   variantId?: number;
-  embroidery?: any;
-  embroideryCustomization?: any;
+  embroidery?: EmbroideryCustomizationInput;
+  embroideryCustomization?: EmbroideryCustomizationInput;
   embroideryPrice?: number;
   embroideryDetails?: string;
 }
@@ -60,14 +150,14 @@ interface AppContextType {
   cart: CartItem[];
   wishlist: string[];
   products: Product[];
-  categories: any[];
-  categoryTree: any[];
-  navItems: any[];
-  colors: any[];
-  sizes: any[];
-  banners: any[];
-  collections: any[];
-  bulkOrderTiers: any[];
+  categories: Record<string, unknown>[];
+  categoryTree: typeof HARDCODED_CATEGORIES;
+  navItems: unknown[];
+  colors: Record<string, unknown>[];
+  sizes: Record<string, unknown>[];
+  banners: Banner[];
+  collections: Collection[];
+  bulkOrderTiers: BulkOrderTier[];
   storeSettings: StoreSettings;
   appliedPromo: AppliedPromo | null;
   setAppliedPromo: (promo: AppliedPromo | null) => void;
@@ -84,7 +174,7 @@ interface AppContextType {
   isCartOpen: boolean;
   setIsCartOpen: (open: boolean) => void;
   isHydrated: boolean;
-  addToCart: (p: Product, ci?: number, sz?: string, qty?: number, embroidery?: any) => void;
+  addToCart: (p: Product, ci?: number, sz?: string, qty?: number, embroidery?: EmbroideryCustomizationInput) => void;
   updateCartQty: (index: number, delta: number) => void;
   removeFromCart: (index: number) => void;
   clearCart: () => void;
@@ -106,11 +196,18 @@ interface AppContextType {
 
 export const AppContext = createContext<AppContextType | null>(null);
 
-function cartReducer(state: CartItem[], action: any): CartItem[] {
+type CartAction =
+  | { type: "SET"; data: CartItem[] }
+  | { type: "ADD"; p: Product; ci: number; sz: string; qty: number; embroidery?: EmbroideryCustomizationInput }
+  | { type: "QTY"; index: number; delta: number }
+  | { type: "DEL"; index: number }
+  | { type: "CLR" };
+
+function cartReducer(state: CartItem[], action: CartAction): CartItem[] {
   switch (action.type) {
     case "SET":
       return Array.isArray(action.data)
-        ? action.data.map((i: any) => ({ ...i, qty: Math.max(1, Number(i.qty) || 1) }))
+        ? action.data.map((i) => ({ ...i, qty: Math.max(1, Number(i.qty) || 1) }))
         : [];
     case "ADD": {
       const { p, ci, sz, qty = 1, embroidery } = action;
@@ -164,12 +261,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [cart, dispatch] = useReducer(cartReducer, []);
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<any[]>([]);
-  const [categoryTree, setCategoryTree] = useState<any[]>([]);
-  const [navItems, setNavItems] = useState<any[]>([]);
-  const [colors, setColors] = useState<any[]>([]);
-  const [sizes, setSizes] = useState<any[]>([]);
-  const [banners, setBanners] = useState<any[]>([]);
+  const [categories, setCategories] = useState<Record<string, unknown>[]>([]);
+  const [categoryTree, setCategoryTree] = useState<typeof HARDCODED_CATEGORIES>([]);
+  const [navItems] = useState<unknown[]>([]);
+  const [colors, setColors] = useState<Record<string, unknown>[]>([]);
+  const [sizes, setSizes] = useState<Record<string, unknown>[]>([]);
+  const [banners, setBanners] = useState<Banner[]>([]);
   const [appliedPromo, setAppliedPromoState] = useState<AppliedPromo | null>(null);
 
   const setAppliedPromo = useCallback((promo: AppliedPromo | null) => {
@@ -187,13 +284,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (typeof window !== "undefined") {
       try {
         const saved = localStorage.getItem("medvastr_applied_promo");
-        if (saved) setAppliedPromoState(JSON.parse(saved));
+        if (saved) {
+          const promo = JSON.parse(saved) as AppliedPromo;
+          queueMicrotask(() => setAppliedPromoState(promo));
+        }
       } catch {}
     }
   }, []);
 
-  const [collections, setCollections] = useState<any[]>([]);
-  const [bulkOrderTiers, setBulkOrderTiers] = useState<any[]>([]);
+  const [collections, setCollections] = useState<Collection[]>([]);
+  const [bulkOrderTiers, setBulkOrderTiers] = useState<BulkOrderTier[]>([]);
   const [storeSettings, setStoreSettings] = useState<StoreSettings>({
     SHIPPING_BASE_FEE: "99",
     SHIPPING_FREE_THRESHOLD: "999",
@@ -221,34 +321,49 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (data.success && data.data) {
         setUser(data.data);
         try {
-          const wish = await apiJson<any[]>("/users/me/wishlist", {
+          const wish = await apiJson<WishlistEntry[]>("/users/me/wishlist", {
             headers: { Authorization: `Bearer ${token}` },
           });
           if (wish.success && Array.isArray(wish.data)) {
-            setWishlist(wish.data.map((w: any) => (w.variantId && w.variantId !== "default") ? w.variantId : String(w.productId)));
+            setWishlist(wish.data.map((w) => (w.variantId && w.variantId !== "default") ? w.variantId : String(w.productId)));
           }
         } catch { /* ignore */ }
 
         // Fetch backend cart
         try {
-          const cartRes = await apiJson<any>("/cart", {
+          const cartRes = await apiJson<CartApiResponse>("/cart", {
             headers: { Authorization: `Bearer ${token}` },
           });
           if (cartRes.success && cartRes.data && Array.isArray(cartRes.data.items)) {
-            const beCart = cartRes.data.items.map((i: any) => ({
+            const beCart = cartRes.data.items.map((i) => ({
               id: i.productId,
               k: i.id ? `be-item-${i.id}` : `${i.productId}-${i.colorName || i.colorHex || '0'}-${i.size}`,
               name: i.productName,
               short: i.productName,
               price: i.price,
+              fab: null,
               type: "scrub suit", // Assumed default if backend doesn't provide it, or better yet, don't strict filter if missing
-              imgs: [i.imageUrl],
-              col: i.colorHex,
-              colNm: i.colorName,
-              size: i.size,
+              gen: "",
+              rating: 0,
+              rev: 0,
+              badge: "",
+              clrs: i.colorHex ? [i.colorHex] : [],
+              emo: "",
+              bg: "",
+              desc: "",
+              fabD: "",
+              stretch: "",
+              pockets: 0,
+              care: "",
+              wt: "",
+              fit: "",
+              imgs: i.imageUrl ? [i.imageUrl] : [],
+              col: i.colorHex || "#000",
+              colNm: i.colorName || "Default",
+              size: i.size || "",
               qty: i.quantity,
               variantId: i.variantId,
-              embroidery: i.embroideryDetails ? JSON.parse(i.embroideryDetails) : undefined,
+              embroidery: i.embroideryDetails ? parseEmbroideryCustomization(i.embroideryDetails) : undefined,
               embroideryPrice: i.embroideryPrice,
             }));
             dispatch({ type: "SET", data: beCart });
@@ -290,16 +405,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     if (savedWish) {
       try {
-        const parsed = JSON.parse(savedWish);
-        if (Array.isArray(parsed)) setWishlist(parsed);
+        const parsed = JSON.parse(savedWish) as unknown;
+        if (Array.isArray(parsed)) {
+          const wishList = parsed.filter((item): item is string => typeof item === "string");
+          queueMicrotask(() => setWishlist(wishList));
+        }
       } catch {
         /* ignore corrupt wishlist */
       }
     }
     if (token) {
-      fetchMe(token).finally(() => setIsHydrated(true));
+      const hydrateTimer = setTimeout(() => {
+        fetchMe(token).finally(() => setIsHydrated(true));
+      }, 0);
+      return () => clearTimeout(hydrateTimer);
     } else {
-      setIsHydrated(true);
+      setTimeout(() => setIsHydrated(true), 0);
     }
   }, [fetchMe]);
 
@@ -370,9 +491,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const fetchProducts = useCallback(async () => {
     try {
       const ts = new Date().getTime();
-      const data = await apiJson<{ content: any[] }>(`/products?size=500&t=${ts}`, { skipAuth: true });
+      const data = await apiJson<{ content: ApiProduct[] }>(`/products?size=500&t=${ts}`, { skipAuth: true });
       if (data.success && data.data?.content) {
-        setProducts(data.data.content.map((p: any) => mapApiProduct(p)));
+        setProducts(data.data.content.map((p) => mapApiProduct(p)));
         return true;
       }
     } catch {
@@ -433,14 +554,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Fetch data on mount - forcing refresh to load new image order logic
   useEffect(() => {
-    fetchProducts();
-    fetchCategories();
-    fetchColors();
-    fetchSizes();
-    fetchBanners();
-    fetchCollections();
-    fetchBulkOrderTiers();
-    fetchSettings();
+    const fetchInitialData = async () => {
+      await Promise.all([
+        fetchProducts(),
+        fetchCategories(),
+        fetchColors(),
+        fetchSizes(),
+        fetchBanners(),
+        fetchCollections(),
+        fetchBulkOrderTiers(),
+        fetchSettings(),
+      ]);
+    };
+    void fetchInitialData();
   }, [fetchProducts, fetchCategories, fetchColors, fetchSizes, fetchBanners, fetchCollections, fetchBulkOrderTiers, fetchSettings]);
 
   useEffect(() => {
@@ -583,7 +709,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setUser(updatedUser);
   }, []);
 
-  const addToCart = useCallback(async (p: Product, ci = 0, sz = "M", qty = 1, embroidery?: any) => {
+  const addToCart = useCallback(async (p: Product, ci = 0, sz = "M", qty = 1, embroidery?: EmbroideryCustomizationInput) => {
     dispatch({ type: "ADD", p, ci, sz, qty, embroidery });
     setIsCartOpen(true);
     toast("Added to bag!", "ok");
@@ -609,8 +735,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (token && targetItem) {
       const newQty = Math.max(0, (Number(targetItem.qty) || 0) + Number(delta));
       try {
-        if (newQty === 0 && (targetItem as any).id) {
-          await fetch(`${API_BASE}/cart/item/${(targetItem as any).id}`, {
+        if (newQty === 0 && targetItem.id) {
+          await fetch(`${API_BASE}/cart/item/${targetItem.id}`, {
             method: "DELETE",
             headers: { Authorization: `Bearer ${token}` }
           });
@@ -631,8 +757,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const token = getToken();
     if (token && targetItem) {
       try {
-        if ((targetItem as any).id) {
-          await fetch(`${API_BASE}/cart/item/${(targetItem as any).id}`, {
+        if (targetItem.id) {
+          await fetch(`${API_BASE}/cart/item/${targetItem.id}`, {
             method: "DELETE",
             headers: { Authorization: `Bearer ${token}` }
           });
@@ -651,17 +777,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           headers: { Authorization: `Bearer ${token}` }
         });
       } catch {}
-    }
-  }, []);
-
-  const syncWishlist = useCallback(async () => {
-    try {
-      const data = await apiJson<any[]>("/users/me/wishlist");
-      if (data.success && Array.isArray(data.data)) {
-        setWishlist(data.data.map((w: any) => (w.variantId && w.variantId !== "default") ? w.variantId : String(w.productId)));
-      }
-    } catch {
-      /* guest or offline */
     }
   }, []);
 
@@ -686,11 +801,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const addProduct = async (p: Product) => {
     try {
-      const data = await apiJson<any>("/products", {
+      const data = await apiJson<ApiProduct>("/products", {
         method: "POST",
         body: JSON.stringify(toApiProductRequest(p)),
       });
-      if (data.success) {
+      if (data.success && data.data) {
         const saved = mapApiProduct(data.data);
         setProducts((prev) => [saved, ...prev]);
         setTimeout(() => fetchProducts(), 500);
@@ -704,11 +819,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updateProduct = async (p: Product) => {
     try {
-      const data = await apiJson<any>(`/products/${p.id}`, {
+      const data = await apiJson<ApiProduct>(`/products/${p.id}`, {
         method: "PUT",
         body: JSON.stringify(toApiProductRequest(p)),
       });
-      const updated = data.success
+      const updated = data.success && data.data
         ? mapApiProduct(data.data)
         : mapApiProduct({ ...p, description: p.desc, imageUrls: p.imgs });
       setProducts((prev) => prev.map((x) => (x.id === p.id ? updated : x)));

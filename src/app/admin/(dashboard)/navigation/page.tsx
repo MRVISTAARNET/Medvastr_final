@@ -1,28 +1,45 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { API_BASE, authHeaders } from "@/lib/api";
 
 const ITEM_TYPES = ["LINK", "DROPDOWN", "MEGA_MENU"];
 
+interface NavigationItem {
+  id: number;
+  label: string;
+  href: string;
+  itemType: string;
+  gender?: string;
+  displayOrder: number;
+  active: boolean;
+  openNewTab?: boolean;
+  parentId?: number | null;
+  children?: NavigationItem[];
+}
+
+interface NavigationHandlers {
+  load: () => Promise<void>;
+  setForm: (item: NavigationItem) => void;
+  setEditingId: (id: number) => void;
+  API_BASE: string;
+  authHeaders: typeof authHeaders;
+}
+
 export default function AdminNavigationPage() {
-  const [items, setItems] = useState<any[]>([]);
+  const [items, setItems] = useState<NavigationItem[]>([]);
   const [form, setForm] = useState({
     label: "", href: "", itemType: "LINK", gender: "", displayOrder: 0, active: true, openNewTab: false,
   });
   const [editingId, setEditingId] = useState<number | null>(null);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     const token = localStorage.getItem("token");
     const res = await fetch(`${API_BASE}/admin/nav`, { headers: authHeaders(token) });
     setItems(await res.json());
-  };
+  }, []);
 
-  useEffect(() => { load(); }, []);
-
-  if (typeof window !== "undefined") {
-    (window as any).navHelpers = { load, setForm, setEditingId, API_BASE, authHeaders };
-  }
+  useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,17 +72,31 @@ export default function AdminNavigationPage() {
       <table className="admin-table">
         <thead><tr><th>Label</th><th>Href</th><th>Type</th><th>Order</th><th>Active</th><th>Actions</th></tr></thead>
         <tbody>
-          {renderNavRows(items.filter(i => !i.parentId))}
+          {renderNavRows(items.filter(i => !i.parentId), {
+            load,
+            setForm: (item) => setForm({
+              label: item.label,
+              href: item.href,
+              itemType: item.itemType,
+              gender: item.gender || "",
+              displayOrder: item.displayOrder,
+              active: item.active,
+              openNewTab: item.openNewTab || false,
+            }),
+            setEditingId,
+            API_BASE,
+            authHeaders,
+          })}
         </tbody>
       </table>
     </div>
   );
 }
 
-function renderNavRows(nodes: any[], depth = 0): React.ReactNode[] {
-  const { load, setForm, setEditingId, API_BASE, authHeaders } = (window as any).navHelpers || {};
+function renderNavRows(nodes: NavigationItem[], handlers: NavigationHandlers, depth = 0): React.ReactNode[] {
+  const { load, setForm, setEditingId, API_BASE, authHeaders } = handlers;
 
-  return nodes.flatMap((item: any) => [
+  return nodes.flatMap((item) => [
     <tr key={item.id}>
       <td style={{ paddingLeft: depth * 24 + 12, fontWeight: depth === 0 ? 700 : 400 }}>
         {depth > 0 && "└ "} {item.label}
@@ -84,6 +115,6 @@ function renderNavRows(nodes: any[], depth = 0): React.ReactNode[] {
         }}>🗑️</button>
       </td>
     </tr>,
-    ...(item.children && item.children.length > 0 ? renderNavRows(item.children, depth + 1) : [])
+    ...(item.children && item.children.length > 0 ? renderNavRows(item.children, handlers, depth + 1) : [])
   ]);
 }

@@ -7,11 +7,27 @@ import { API_BASE } from "@/lib/api";
 
 declare global {
   interface Window {
-    google?: any;
+    google?: {
+      accounts?: {
+        id?: {
+          initialize: (options: { client_id: string; callback: (response: { credential?: string }) => void | Promise<void>; }) => void;
+          renderButton: (element: HTMLElement, options: Record<string, unknown>) => void;
+        };
+      };
+    };
   }
 }
 
 const GOOGLE_CLIENT_ID = "905321854749-uh59m0s01lrm0gqhlb6os1o3t5a6hssn.apps.googleusercontent.com";
+
+function SpamNote() {
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, padding: '10px 12px', fontSize: 12, color: '#92400e', marginTop: 12 }}>
+      <span style={{ fontSize: 14, flexShrink: 0 }}>📬</span>
+      <span>Check your <strong>Spam / Junk</strong> folder if the email code is delayed.</span>
+    </div>
+  );
+}
 
 export default function AccountModal({ onClose }: { onClose: () => void }) {
   const { user, login, register, logout, requestOtp, loginWithOtp, loginWithGoogle } = useApp();
@@ -32,7 +48,7 @@ export default function AccountModal({ onClose }: { onClose: () => void }) {
       if (window.google?.accounts?.id) {
         window.google.accounts.id.initialize({
           client_id: GOOGLE_CLIENT_ID,
-          callback: async (res: any) => {
+          callback: async (res: { credential?: string }) => {
             if (res.credential) {
               setLoading(true);
               const ok = await loginWithGoogle(res.credential);
@@ -175,13 +191,6 @@ export default function AccountModal({ onClose }: { onClose: () => void }) {
     setForm({ fullName: "", email: "", password: "", phone: "", otp: "" });
     setFpMode(false); setFpMsg("");
   };
-
-  const SpamNote = () => (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, padding: '10px 12px', fontSize: 12, color: '#92400e', marginTop: 12 }}>
-      <span style={{ fontSize: 14, flexShrink: 0 }}>📬</span>
-      <span>Check your <strong>Spam / Junk</strong> folder if the email code is delayed.</span>
-    </div>
-  );
 
   return (
     <div className="auth-overlay">
@@ -405,7 +414,7 @@ export default function AccountModal({ onClose }: { onClose: () => void }) {
 
                 {/* Terms Disclaimer */}
                 <p className="disclaimer-text">
-                  By continuing, you agree to Medvarn's <Link href="/terms" onClick={onClose} className="legal-link">Terms of Use</Link> & <Link href="/privacy" onClick={onClose} className="legal-link">Privacy Policy</Link>.
+                  By continuing, you agree to Medvarn&apos;s <Link href="/terms" onClick={onClose} className="legal-link">Terms of Use</Link> &amp; <Link href="/privacy" onClick={onClose} className="legal-link">Privacy Policy</Link>.
                 </p>
 
                 <button type="submit" disabled={loading} className="auth-submit-btn">
@@ -435,7 +444,7 @@ export default function AccountModal({ onClose }: { onClose: () => void }) {
                 )}
                 {mode === 'verify-otp' && (
                   <div className="switch-account-text">
-                    Didn't receive OTP? <span onClick={() => switchMode('login-otp')} className="accent-action">Resend</span> or <span onClick={() => setMode('login-otp')} className="accent-action">Change Number</span>
+                    Didn&apos;t receive OTP? <span onClick={() => switchMode('login-otp')} className="accent-action">Resend</span> or <span onClick={() => setMode('login-otp')} className="accent-action">Change Number</span>
                   </div>
                 )}
                 {mode === 'register' && (
@@ -805,4 +814,3 @@ export default function AccountModal({ onClose }: { onClose: () => void }) {
     </div>
   );
 }
-

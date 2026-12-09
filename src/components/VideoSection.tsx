@@ -11,12 +11,12 @@ const DEFAULT_VIDEO_4 = "https://medvastr-assets.s3.ap-south-1.amazonaws.com/vid
 export default function VideoSection() {
   const [video1, setVideo1] = useState(DEFAULT_VIDEO_1);
   const [video2, setVideo2] = useState(DEFAULT_VIDEO_2);
-  const [video3, setVideo3] = useState(DEFAULT_VIDEO_3);
-  const [video4, setVideo4] = useState(DEFAULT_VIDEO_4);
-  const [title1, setTitle1] = useState("FlexiFit Women's V-Neck Scrub Suit");
-  const [title2, setTitle2] = useState("Classic Solitaire Scrub Suit");
-  const [title3, setTitle3] = useState("Pro-Active Men's Scrub");
-  const [title4, setTitle4] = useState("Medvarn Signature Scrub");
+  const [video3] = useState(DEFAULT_VIDEO_3);
+  const [video4] = useState(DEFAULT_VIDEO_4);
+  const [title1] = useState("FlexiFit Women's V-Neck Scrub Suit");
+  const [title2] = useState("Classic Solitaire Scrub Suit");
+  const [title3] = useState("Pro-Active Men's Scrub");
+  const [title4] = useState("Medvarn Signature Scrub");
 
   useEffect(() => {
     Promise.all([
